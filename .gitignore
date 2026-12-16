@@ -1,0 +1,9 @@
+graphify-out/
+target/
+plans/
+CLAUDE.md
+.claude/
+.agents/
+.irham-workflow/
+.env*
+*.secret
