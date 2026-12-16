@@ -282,8 +282,9 @@ fn check_nonnegative(env: &Env, amount: i128) {
 }
 
 /// `TransferReturnsQuietly` returns from a negative transfer without moving
-/// anything or failing, like the yield tokens in the 2026-12-06 Aquarius
-/// incident.
+/// anything or failing, like the Ultra yield tokens in the 2026-12-06 Aquarius
+/// incident. There, the pool had first turned an unvalidated swap input into
+/// the negative amount.
 fn skips_quietly(env: &Env, amount: i128) -> bool {
     amount < 0 && storage::config(env).class == Class::TransferReturnsQuietly
 }
