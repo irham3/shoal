@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/zoo", "crates/harness", "fixtures/naive-pool"]
+members = ["crates/zoo", "crates/harness", "crates/cli", "fixtures/naive-pool"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,7 @@ publish = false
 soroban-sdk = "30.0.0"
 shoal-zoo = { path = "crates/zoo" }
 shoal-naive-pool = { path = "fixtures/naive-pool" }
+shoal-harness = { path = "crates/harness" }
 
 [profile.release]
 opt-level = "z"

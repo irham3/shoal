@@ -1,0 +1,16 @@
+[package]
+name = "shoal-cli"
+description = "Command line for running Soroban pools against the token zoo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "shoal"
+path = "src/main.rs"
+
+[dependencies]
+shoal-harness = { workspace = true }
+shoal-zoo = { workspace = true, features = ["testutils"] }
