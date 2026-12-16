@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/zoo", "crates/harness"]
+members = ["crates/zoo", "crates/harness", "fixtures/naive-pool"]
 
 [workspace.package]
 version = "0.1.0"
