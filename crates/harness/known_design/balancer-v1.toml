@@ -1,0 +1,38 @@
+# Behavior of Balancer v1 ports (Comet) that is documented or inherent, not a
+# new bug. A matching non-PASS row is reported as KNOWN-DESIGN.
+# subject and sequence take "*" for any. invariant is I1, I2, I3 or I4.
+
+[[entry]]
+subject = "fee_on_transfer"
+sequence = "*"
+invariant = "I1"
+reason = "The pool books the amount named in transfer_from, not the amount it received. Balancer v1 pools were drained this way through the deflationary STA token in June 2020, and Balancer v1 does not support fee-on-transfer tokens."
+source = "https://slowmist.medium.com/detailed-analysis-of-balancer-hack-de8bd86020de"
+
+[[entry]]
+subject = "fee_on_transfer"
+sequence = "*"
+invariant = "I2"
+reason = "Follows from the I1 entry: swaps price on books that overstate what the pool holds."
+source = "https://slowmist.medium.com/detailed-analysis-of-balancer-hack-de8bd86020de"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "*"
+invariant = "I1"
+reason = "The token breaks SEP-41: transfer_from must fail when the balance is less than the amount. The pool relies on that, as SEP-41 lets it."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "*"
+invariant = "I2"
+reason = "Follows from the I1 entry for this token."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "*"
+invariant = "I3"
+reason = "Follows from the I1 entry for this token: the trader is paid for tokens that never arrived."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"

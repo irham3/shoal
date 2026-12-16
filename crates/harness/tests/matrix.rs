@@ -1,0 +1,75 @@
+//! Regression rows the README promises: Comet fails at the exploited commit
+//! and passes at the fix, Soroswap shows only known-design rows, and the
+//! deliberately broken fixture fails.
+
+use shoal_harness::{
+    adapter::AdapterKind,
+    asset::Subject,
+    known_design,
+    report::{self, Row, Status},
+    scenario::{fixed_sequences, fuzz_sequence, run},
+};
+
+fn matrix(kind: AdapterKind, target: &str, wasm: &[u8]) -> Vec<Row> {
+    let outcomes: Vec<_> = Subject::all()
+        .into_iter()
+        .flat_map(|subject| {
+            fixed_sequences()
+                .into_iter()
+                .filter_map(move |seq| run(kind, wasm, subject, &seq))
+        })
+        .collect();
+    report::rows(target, kind, &outcomes, &known_design::for_adapter(kind))
+}
+
+fn has(rows: &[Row], status: Status, sequence: &str, invariant: &str) -> bool {
+    rows.iter()
+        .any(|r| r.status == status && r.sequence == sequence && r.invariant == invariant)
+}
+
+#[test]
+fn comet_exploited_commit_fails_books_on_same_token_swap() {
+    let rows = matrix(
+        AdapterKind::BalancerV1,
+        "targets/comet-ef4cbfad.wasm",
+        include_bytes!("../../../targets/comet-ef4cbfad.wasm"),
+    );
+    assert!(has(&rows, Status::Fail, "same_token_swap", "I1"));
+}
+
+#[test]
+fn comet_fixed_commit_has_no_fail_rows() {
+    let rows = matrix(
+        AdapterKind::BalancerV1,
+        "targets/comet-d2fa3a4b.wasm",
+        include_bytes!("../../../targets/comet-d2fa3a4b.wasm"),
+    );
+    let fails: Vec<_> = rows.iter().filter(|r| r.status == Status::Fail).collect();
+    assert!(fails.is_empty(), "{fails:#?}");
+}
+
+#[test]
+fn soroswap_pair_shows_skim_and_sync_as_known_design() {
+    let rows = matrix(
+        AdapterKind::UniV2Pair,
+        "targets/soroswap-pair-2adfed2.wasm",
+        include_bytes!("../../../targets/soroswap-pair-2adfed2.wasm"),
+    );
+    assert_eq!(report::count(&rows, Status::Fail), 0);
+    assert!(has(&rows, Status::KnownDesign, "rebase_up", "I3"));
+    assert!(has(&rows, Status::KnownDesign, "balance_drop", "I4"));
+}
+
+#[test]
+fn naive_pool_fixture_fails() {
+    let rows = matrix(AdapterKind::NaivePool, "", &[]);
+    assert!(has(&rows, Status::Fail, "same_token_swap", "I1"));
+}
+
+#[test]
+fn fuzz_sequences_replay_from_their_seed() {
+    let a = fuzz_sequence(42, 30);
+    assert_eq!(a.actions, fuzz_sequence(42, 30).actions);
+    assert_ne!(a.actions, fuzz_sequence(43, 30).actions);
+    assert_eq!(a.name, "fuzz:seed=42:steps=30");
+}

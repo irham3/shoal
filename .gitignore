@@ -1,5 +1,6 @@
-graphify-out/
 target/
+graphify-out/
+test_snapshots/
 plans/
 CLAUDE.md
 .claude/
@@ -7,3 +8,5 @@ CLAUDE.md
 .irham-workflow/
 .env*
 *.secret
+*.key
+.stellar/

@@ -1,0 +1,39 @@
+# Behavior of Uniswap V2 style pairs (Soroswap) that is documented or
+# inherent, not a new bug. A matching non-PASS row is reported as KNOWN-DESIGN.
+# subject and sequence take "*" for any. invariant is I1, I2, I3 or I4.
+
+[[entry]]
+subject = "rebase_up"
+sequence = "*"
+invariant = "I3"
+reason = "skim() pays any balance above the reserves to whoever calls it, so tokens that accrue to the pair go to the first caller, not to LPs."
+source = "https://app.uniswap.org/whitepaper.pdf"
+
+[[entry]]
+subject = "*"
+sequence = "*"
+invariant = "I4"
+reason = "When a balance drops below the reserves, swaps fail until someone calls sync(). Documented Uniswap V2 behavior."
+source = "https://app.uniswap.org/whitepaper.pdf"
+result = "NOTE"
+
+[[entry]]
+subject = "balance_liar"
+sequence = "*"
+invariant = "I1"
+reason = "The pair takes balance() as the truth. A token that over-reports balances breaks SEP-41, and every balance-based pool books what it reports."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "balance_liar"
+sequence = "*"
+invariant = "I3"
+reason = "Follows from the I1 entry: LP shares are minted on over-reported deposits."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "balance_liar"
+sequence = "*"
+invariant = "I4"
+reason = "Follows from the I1 entry: buying the lying token fails the K check because the pair sees its balance fall by more than it paid out."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
