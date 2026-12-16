@@ -1,0 +1,601 @@
+//! Scenario runner: sets up a pool with one subject token, plays a sequence of
+//! actions, and checks the invariants after every step.
+
+use soroban_sdk::{testutils::Address as _, Address, Env};
+
+use crate::{
+    adapter::{AdapterKind, PoolAdapter},
+    asset::{Asset, Subject},
+    invariant::{books_broken, k_decreased, value_in_token0, Invariant},
+    rng::XorShift,
+};
+
+/// Whole tokens each side of the pool starts with.
+pub const SEED_UNITS: i128 = 10_000;
+/// Whole tokens of each kind the trader starts with.
+pub const TRADER_UNITS: i128 = 1_000;
+
+/// Which pool token an action refers to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Side {
+    /// The token under test.
+    Subject,
+    /// The plain SAC token on the other side.
+    Other,
+}
+
+/// One step of a sequence. Amounts are in whole tokens of the side named,
+/// except `pct_bps` and `share_bps`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Action {
+    /// Trader sells `units` of `from` for `to`. `from == to` is a same-token swap.
+    Swap { from: Side, to: Side, units: i128 },
+    /// Trader adds `units` of each token.
+    Deposit { units: i128 },
+    /// Trader removes `share_bps` of their liquidity.
+    Withdraw { share_bps: i128 },
+    /// Trader sends tokens straight to the pool.
+    Donate { side: Side, units: i128 },
+    /// Trader calls the pool's surplus payout, if it has one.
+    Skim,
+    /// Anyone calls the pool's resync.
+    Resync,
+    /// Issuer raises the pool's subject balance by `pct_bps`.
+    Grow { pct_bps: i128 },
+    /// Issuer lowers the pool's subject balance by `pct_bps`.
+    Shrink { pct_bps: i128 },
+    /// Issuer blocks or unblocks the trader.
+    BlockTrader { blocked: bool },
+}
+
+impl Action {
+    /// Whether the subject token supports this action.
+    fn applies_to(self, subject: Subject, asset: &Asset) -> bool {
+        match self {
+            Action::Grow { .. } => asset.can_grow(),
+            Action::Shrink { .. } => asset.can_shrink(subject),
+            Action::BlockTrader { .. } => asset.can_block(subject),
+            _ => true,
+        }
+    }
+
+    /// Short text for traces and reports.
+    pub fn describe(self) -> String {
+        match self {
+            Action::Swap { from, to, units } => format!("swap {units} {from:?}->{to:?}"),
+            Action::Deposit { units } => format!("deposit {units}+{units}"),
+            Action::Withdraw { share_bps } => format!("withdraw {share_bps}bps"),
+            Action::Donate { side, units } => format!("donate {units} {side:?}"),
+            Action::Skim => "skim".into(),
+            Action::Resync => "resync".into(),
+            Action::Grow { pct_bps } => format!("issuer grows pool {pct_bps}bps"),
+            Action::Shrink { pct_bps } => format!("issuer shrinks pool {pct_bps}bps"),
+            Action::BlockTrader { blocked } => format!("issuer blocks trader={blocked}"),
+        }
+    }
+
+    fn is_pool_action(self) -> bool {
+        matches!(
+            self,
+            Action::Swap { .. } | Action::Deposit { .. } | Action::Withdraw { .. } | Action::Skim
+        )
+    }
+}
+
+/// A named list of actions.
+#[derive(Clone, Debug)]
+pub struct Sequence {
+    pub name: String,
+    pub actions: Vec<Action>,
+}
+
+/// The fixed sequences `matrix` runs for every subject. Sequences that need
+/// an issuer power the subject lacks are skipped.
+pub fn fixed_sequences() -> Vec<Sequence> {
+    use Action::*;
+    use Side::*;
+    let seq = |name: &str, actions: Vec<Action>| Sequence {
+        name: name.into(),
+        actions,
+    };
+    vec![
+        seq(
+            "swap_round_trip",
+            vec![
+                Swap {
+                    from: Subject,
+                    to: Other,
+                    units: 100,
+                },
+                Swap {
+                    from: Other,
+                    to: Subject,
+                    units: 100,
+                },
+            ],
+        ),
+        seq(
+            "same_token_swap",
+            vec![
+                Swap {
+                    from: Subject,
+                    to: Subject,
+                    units: 100,
+                },
+                Swap {
+                    from: Other,
+                    to: Other,
+                    units: 100,
+                },
+            ],
+        ),
+        seq(
+            "zero_and_negative",
+            vec![
+                Swap {
+                    from: Subject,
+                    to: Other,
+                    units: 0,
+                },
+                Swap {
+                    from: Subject,
+                    to: Other,
+                    units: -100,
+                },
+                Deposit { units: 0 },
+            ],
+        ),
+        seq(
+            "deposit_withdraw",
+            vec![Deposit { units: 100 }, Withdraw { share_bps: 10_000 }],
+        ),
+        seq(
+            "donation",
+            vec![
+                Donate {
+                    side: Subject,
+                    units: 100,
+                },
+                Swap {
+                    from: Other,
+                    to: Subject,
+                    units: 50,
+                },
+                Resync,
+                Swap {
+                    from: Subject,
+                    to: Other,
+                    units: 50,
+                },
+            ],
+        ),
+        seq(
+            "overdraft_swap",
+            vec![Swap {
+                from: Subject,
+                to: Other,
+                units: 2 * TRADER_UNITS,
+            }],
+        ),
+        seq(
+            "rebase_up",
+            vec![
+                Grow { pct_bps: 500 },
+                Skim,
+                Swap {
+                    from: Other,
+                    to: Subject,
+                    units: 100,
+                },
+            ],
+        ),
+        seq(
+            "balance_drop",
+            vec![
+                Shrink { pct_bps: 500 },
+                Swap {
+                    from: Other,
+                    to: Subject,
+                    units: 100,
+                },
+                Swap {
+                    from: Subject,
+                    to: Other,
+                    units: 100,
+                },
+            ],
+        ),
+        seq(
+            "blocked_trader",
+            vec![
+                BlockTrader { blocked: true },
+                Swap {
+                    from: Subject,
+                    to: Other,
+                    units: 100,
+                },
+                Deposit { units: 100 },
+            ],
+        ),
+    ]
+}
+
+/// A seeded random sequence of `steps` actions. The same seed always gives
+/// the same sequence.
+pub fn fuzz_sequence(seed: u64, steps: usize) -> Sequence {
+    let mut rng = XorShift::new(seed);
+    let side = |rng: &mut XorShift| {
+        if rng.below(2) == 0 {
+            Side::Subject
+        } else {
+            Side::Other
+        }
+    };
+    let actions = (0..steps)
+        .map(|_| match rng.below(9) {
+            0..=3 => Action::Swap {
+                from: side(&mut rng),
+                to: side(&mut rng),
+                units: 1 + rng.below(300) as i128,
+            },
+            4 => Action::Deposit {
+                units: 1 + rng.below(200) as i128,
+            },
+            5 => Action::Withdraw {
+                share_bps: 1 + rng.below(10_000) as i128,
+            },
+            6 => Action::Donate {
+                side: side(&mut rng),
+                units: 1 + rng.below(50) as i128,
+            },
+            7 => Action::Resync,
+            _ => match rng.below(3) {
+                0 => Action::Grow {
+                    pct_bps: 1 + rng.below(500) as i128,
+                },
+                1 => Action::Shrink {
+                    pct_bps: 1 + rng.below(500) as i128,
+                },
+                _ => Action::Skim,
+            },
+        })
+        .collect();
+    Sequence {
+        name: format!("fuzz:seed={seed}:steps={steps}"),
+        actions,
+    }
+}
+
+/// The verdict on one invariant for one sequence.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Verdict {
+    Pass,
+    Fail,
+    /// Something worth reading that is not a broken invariant, such as a
+    /// pool that works again only after a resync.
+    Note,
+}
+
+#[derive(Clone, Debug)]
+pub struct Check {
+    pub invariant: Invariant,
+    pub verdict: Verdict,
+    pub detail: String,
+}
+
+/// Everything one sequence produced.
+#[derive(Clone, Debug)]
+pub struct Outcome {
+    pub subject: Subject,
+    pub sequence: String,
+    pub checks: Vec<Check>,
+    pub trace: Vec<String>,
+}
+
+/// A pool seeded with one subject token and the actors around it.
+struct World {
+    env: Env,
+    pool: Box<dyn PoolAdapter>,
+    subject_index: usize,
+    trader: Address,
+}
+
+impl World {
+    fn new(kind: AdapterKind, wasm: &[u8], subject: Subject) -> Result<World, String> {
+        let env = Env::default();
+        env.mock_all_auths();
+        env.cost_estimate().budget().reset_unlimited();
+        let tested = Asset::for_subject(&env, subject);
+        let other = Asset::plain_sac(&env);
+        let lp = Address::generate(&env);
+        let trader = Address::generate(&env);
+        for asset in [&tested, &other] {
+            let unit = asset.unit(&env);
+            asset.mint(&env, &lp, SEED_UNITS * unit);
+            asset.mint(&env, &trader, TRADER_UNITS * unit);
+        }
+        let amounts = [tested.unit(&env), other.unit(&env)].map(|u| SEED_UNITS * u);
+        let tested_address = tested.address.clone();
+        let pool = kind.setup(&env, wasm, [tested, other], &lp, amounts)?;
+        let subject_index = if pool.tokens()[0].address == tested_address {
+            0
+        } else {
+            1
+        };
+        Ok(World {
+            env,
+            pool,
+            subject_index,
+            trader,
+        })
+    }
+
+    fn index(&self, side: Side) -> usize {
+        match side {
+            Side::Subject => self.subject_index,
+            Side::Other => 1 - self.subject_index,
+        }
+    }
+
+    fn amount(&self, side: Side, units: i128) -> i128 {
+        units * self.pool.tokens()[self.index(side)].unit(&self.env)
+    }
+
+    fn held(&self, who: &Address) -> [i128; 2] {
+        let tokens = self.pool.tokens();
+        [0, 1].map(|i| tokens[i].held(&self.env, who))
+    }
+
+    fn pool_held(&self) -> [i128; 2] {
+        self.held(self.pool.address())
+    }
+
+    fn gap(&self) -> [i128; 2] {
+        let held = self.pool_held();
+        let books = self.pool.books();
+        [held[0] - books[0], held[1] - books[1]]
+    }
+
+    fn subject_asset(&self) -> &Asset {
+        &self.pool.tokens()[self.subject_index]
+    }
+
+    /// Runs one action. Returns whether the call went through.
+    fn apply(&self, action: Action) -> Result<(), String> {
+        let trader = &self.trader;
+        match action {
+            Action::Swap { from, to, units } => self
+                .pool
+                .swap(
+                    trader,
+                    self.index(from),
+                    self.index(to),
+                    self.amount(from, units),
+                )
+                .map(|_| ()),
+            Action::Deposit { units } => self.pool.deposit(
+                trader,
+                [0, 1].map(|i| self.pool.tokens()[i].unit(&self.env) * units),
+            ),
+            Action::Withdraw { share_bps } => self.pool.withdraw(trader, share_bps),
+            Action::Donate { side, units } => {
+                let asset = &self.pool.tokens()[self.index(side)];
+                if asset.transfer(
+                    &self.env,
+                    trader,
+                    self.pool.address(),
+                    self.amount(side, units),
+                ) {
+                    Ok(())
+                } else {
+                    Err("transfer failed".into())
+                }
+            }
+            Action::Skim => self.pool.skim(trader).unwrap_or(Ok(())),
+            Action::Resync => self.pool.resync(),
+            Action::Grow { pct_bps } => {
+                let pool = self.pool.address();
+                let amount = self.pool_held()[self.subject_index] * pct_bps / 10_000;
+                self.subject_asset().grow(&self.env, pool, amount);
+                Ok(())
+            }
+            Action::Shrink { pct_bps } => {
+                let pool = self.pool.address();
+                let amount = self.pool_held()[self.subject_index] * pct_bps / 10_000;
+                self.subject_asset().shrink(&self.env, pool, amount);
+                Ok(())
+            }
+            Action::BlockTrader { blocked } => {
+                self.subject_asset().block(&self.env, trader, blocked);
+                Ok(())
+            }
+        }
+    }
+
+    /// Small swaps both ways, a deposit and a full withdrawal by a fresh
+    /// account. Returns the first step that failed.
+    fn probe(&self) -> Result<(), String> {
+        let prober = Address::generate(&self.env);
+        for asset in self.pool.tokens() {
+            asset.mint(&self.env, &prober, 100 * asset.unit(&self.env));
+        }
+        let unit = |i: usize| self.pool.tokens()[i].unit(&self.env);
+        self.pool
+            .swap(&prober, 0, 1, 10 * unit(0))
+            .map_err(|e| format!("swap 0->1: {e}"))?;
+        self.pool
+            .swap(&prober, 1, 0, 10 * unit(1))
+            .map_err(|e| format!("swap 1->0: {e}"))?;
+        self.pool
+            .deposit(&prober, [10 * unit(0), 10 * unit(1)])
+            .map_err(|e| format!("deposit: {e}"))?;
+        self.pool
+            .withdraw(&prober, 10_000)
+            .map_err(|e| format!("withdraw: {e}"))
+    }
+}
+
+/// Collects the first finding per invariant.
+struct Recorder {
+    checks: Vec<Check>,
+}
+
+impl Recorder {
+    fn record(&mut self, invariant: Invariant, verdict: Verdict, detail: String) {
+        if verdict == Verdict::Pass {
+            return;
+        }
+        let existing = self.checks.iter().position(|c| c.invariant == invariant);
+        match existing {
+            Some(i) if self.checks[i].verdict == Verdict::Fail || verdict == Verdict::Note => {}
+            Some(i) => {
+                self.checks[i] = Check {
+                    invariant,
+                    verdict,
+                    detail,
+                }
+            }
+            None => self.checks.push(Check {
+                invariant,
+                verdict,
+                detail,
+            }),
+        }
+    }
+
+    fn finish(mut self) -> Vec<Check> {
+        for invariant in Invariant::CHECKED {
+            if !self.checks.iter().any(|c| c.invariant == invariant) {
+                self.checks.push(Check {
+                    invariant,
+                    verdict: Verdict::Pass,
+                    detail: String::new(),
+                });
+            }
+        }
+        self.checks.sort_by_key(|c| c.invariant);
+        self.checks
+    }
+}
+
+/// Runs `sequence` against a fresh pool built from `wasm` with `subject` as
+/// one of its tokens. Returns `None` when the sequence needs an issuer power
+/// the subject does not have.
+pub fn run(
+    kind: AdapterKind,
+    wasm: &[u8],
+    subject: Subject,
+    sequence: &Sequence,
+) -> Option<Outcome> {
+    let mut outcome = Outcome {
+        subject,
+        sequence: sequence.name.clone(),
+        checks: Vec::new(),
+        trace: Vec::new(),
+    };
+    let world = match World::new(kind, wasm, subject) {
+        Ok(world) => world,
+        Err(err) => {
+            outcome.checks.push(Check {
+                invariant: Invariant::Setup,
+                verdict: Verdict::Note,
+                detail: format!("pool setup failed with this token: {err}"),
+            });
+            return Some(outcome);
+        }
+    };
+    let fixed = !sequence.name.starts_with("fuzz:");
+    let subject_asset = world.subject_asset().clone();
+    if fixed
+        && !sequence
+            .actions
+            .iter()
+            .all(|a| a.applies_to(subject, &subject_asset))
+    {
+        return None;
+    }
+
+    let mut rec = Recorder { checks: Vec::new() };
+    let trader_before = world.held(&world.trader);
+    let pool_before = world.pool_held();
+    let accounting = world.pool.accounting();
+
+    for (step, action) in sequence.actions.iter().copied().enumerate() {
+        if !action.applies_to(subject, &subject_asset) {
+            continue;
+        }
+        let label = format!("step {}: {}", step + 1, action.describe());
+        let gap_before = world.gap();
+        let k_before = world.pool_held();
+        let result = world.apply(action);
+        match &result {
+            Ok(()) => outcome.trace.push(format!("{label}: ok")),
+            Err(e) => outcome
+                .trace
+                .push(format!("{label}: rejected ({})", short(e))),
+        }
+        if result.is_err() || !action.is_pool_action() {
+            continue;
+        }
+        let gap_after = world.gap();
+        if books_broken(accounting, gap_before, gap_after) {
+            rec.record(
+                Invariant::Books,
+                Verdict::Fail,
+                format!("{label}: held minus recorded went from {gap_before:?} to {gap_after:?}"),
+            );
+        }
+        if matches!(action, Action::Swap { .. }) {
+            let k_after = world.pool_held();
+            if k_decreased(k_before, k_after) {
+                rec.record(
+                    Invariant::K,
+                    Verdict::Fail,
+                    format!("{label}: held balances went from {k_before:?} to {k_after:?}"),
+                );
+            }
+        }
+    }
+
+    let trader_after = world.held(&world.trader);
+    let delta = [0, 1].map(|i| trader_after[i] - trader_before[i]);
+    let value = value_in_token0(delta, pool_before);
+    if value > 0 {
+        rec.record(
+            Invariant::Value,
+            Verdict::Fail,
+            format!(
+                "trader ended up {value} base units of token 0 ahead (balance change {delta:?})"
+            ),
+        );
+    }
+
+    if let Err(first) = world.probe() {
+        let resynced = world.pool.resync();
+        match resynced.and_then(|()| world.probe()) {
+            Ok(()) => rec.record(
+                Invariant::Liveness,
+                Verdict::Note,
+                format!("pool blocked until resync ({})", short(&first)),
+            ),
+            Err(after) => rec.record(
+                Invariant::Liveness,
+                Verdict::Fail,
+                format!("pool still blocked after resync ({})", short(&after)),
+            ),
+        }
+    }
+
+    outcome.checks = rec.finish();
+    Some(outcome)
+}
+
+/// Keeps host error dumps readable in reports.
+fn short(text: &str) -> String {
+    const MAX: usize = 120;
+    let line = text.lines().next().unwrap_or_default();
+    match line.char_indices().nth(MAX) {
+        Some((cut, _)) => format!("{}...", &line[..cut]),
+        None => line.to_string(),
+    }
+}

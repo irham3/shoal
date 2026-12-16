@@ -4,4 +4,11 @@
 //! Targets are loaded from wasm at runtime, so a pool built with an old
 //! soroban-sdk runs on this crate's host without its original toolchain.
 
+pub mod adapter;
+pub mod asset;
 pub mod comet;
+pub mod invariant;
+pub mod naive;
+pub mod rng;
+pub mod scenario;
+pub mod univ2;

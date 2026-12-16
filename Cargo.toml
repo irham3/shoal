@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 soroban-sdk = "30.0.0"
 shoal-zoo = { path = "crates/zoo" }
+shoal-naive-pool = { path = "fixtures/naive-pool" }
 
 [profile.release]
 opt-level = "z"
