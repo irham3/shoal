@@ -17,27 +17,6 @@ reason = "Follows from the I1 entry: swaps price on books that overstate what th
 source = "https://slowmist.medium.com/detailed-analysis-of-balancer-hack-de8bd86020de"
 
 [[entry]]
-subject = "rebase_down"
-sequence = "*"
-invariant = "I2"
-reason = "When the token lowers the pool's balance, internal books stay high until someone calls gulp, and swaps in between price on stale books. Inherent to internal accounting with a token that can shrink balances."
-source = "https://developers.stellar.org/docs/tokens/control-asset-access"
-
-[[entry]]
-subject = "seizable"
-sequence = "*"
-invariant = "I2"
-reason = "Issuer seizure lowers the pool's balance under its books. Inherent to internal accounting with an asset whose issuer can claw back."
-source = "https://developers.stellar.org/docs/tokens/control-asset-access"
-
-[[entry]]
-subject = "sac_clawback"
-sequence = "*"
-invariant = "I2"
-reason = "SAC clawback lowers the pool's balance under its books. Inherent to internal accounting with a clawback-enabled asset."
-source = "https://developers.stellar.org/docs/tokens/control-asset-access"
-
-[[entry]]
 subject = "transfer_returns_quietly"
 sequence = "*"
 invariant = "I1"

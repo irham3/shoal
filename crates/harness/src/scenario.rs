@@ -4,7 +4,7 @@
 use soroban_sdk::{testutils::Address as _, Address, Env};
 
 use crate::{
-    adapter::{AdapterKind, PoolAdapter},
+    adapter::{Accounting, AdapterKind, PoolAdapter},
     asset::{Asset, Subject},
     invariant::{books_broken, k_decreased, value_in_token0, Invariant},
     rng::XorShift,
@@ -526,7 +526,8 @@ pub fn run(
         }
         let label = format!("step {}: {}", step + 1, action.describe());
         let gap_before = world.gap();
-        let k_before = world.pool_held();
+        let books_before = world.pool.books();
+        let held_before = world.pool_held();
         let result = world.apply(action);
         match &result {
             Ok(()) => outcome.trace.push(format!("{label}: ok")),
@@ -546,12 +547,24 @@ pub fn run(
             );
         }
         if matches!(action, Action::Swap { .. }) {
-            let k_after = world.pool_held();
-            if k_decreased(k_before, k_after) {
+            // Internal books: the reserves the swap was priced on, moved by
+            // what the pool actually received and paid. Balance-based books
+            // are reset from balances by the swap itself, and any surplus
+            // above them is anyone's to take by design, so compare reserves.
+            let held_after = world.pool_held();
+            let settled = match accounting {
+                Accounting::Internal => {
+                    [0, 1].map(|i| books_before[i] + held_after[i] - held_before[i])
+                }
+                Accounting::BalanceBased => world.pool.books(),
+            };
+            if k_decreased(books_before, settled) {
                 rec.record(
                     Invariant::K,
                     Verdict::Fail,
-                    format!("{label}: held balances went from {k_before:?} to {k_after:?}"),
+                    format!(
+                        "{label}: reserves {books_before:?} settled at {settled:?} on what the pool received"
+                    ),
                 );
             }
         }

@@ -10,7 +10,7 @@ pub enum Invariant {
     Setup,
     /// I1: the action under test keeps the books honest.
     Books,
-    /// I2: a swap does not lower the product of held balances.
+    /// I2: a swap does not lower K, counted on what the pool really received.
     K,
     /// I3: an outside caller ends a sequence with no profit.
     Value,
@@ -58,7 +58,10 @@ pub fn books_broken(accounting: Accounting, gap_before: [i128; 2], gap_after: [i
     })
 }
 
-/// I2. True when `after[0] * after[1] < before[0] * before[1]`.
+/// I2. True when `after[0] * after[1] < before[0] * before[1]`. The runner
+/// passes the reserves a swap was priced on as `before`, and those reserves
+/// moved by the pool's actual balance changes as `after`, so a token that
+/// delivers less than the amount named shows up here.
 pub fn k_decreased(before: [i128; 2], after: [i128; 2]) -> bool {
     match (
         before[0].checked_mul(before[1]),
