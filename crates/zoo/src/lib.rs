@@ -236,11 +236,17 @@ impl token::TokenInterface for ZooToken {
 
     fn transfer(env: Env, from: Address, to: MuxedAddress, amount: i128) {
         from.require_auth();
+        if skips_quietly(&env, amount) {
+            return;
+        }
         move_tokens(&env, &from, &to.address(), amount);
     }
 
     fn transfer_from(env: Env, spender: Address, from: Address, to: Address, amount: i128) {
         spender.require_auth();
+        if skips_quietly(&env, amount) {
+            return;
+        }
         spend_allowance(&env, &from, &spender, amount);
         move_tokens(&env, &from, &to, amount);
     }
@@ -273,6 +279,13 @@ fn check_nonnegative(env: &Env, amount: i128) {
     if amount < 0 {
         panic_with_error!(env, ZooError::NegativeAmount);
     }
+}
+
+/// `TransferReturnsQuietly` returns from a negative transfer without moving
+/// anything or failing, like the yield tokens in the 2026-12-06 Aquarius
+/// incident.
+fn skips_quietly(env: &Env, amount: i128) -> bool {
+    amount < 0 && storage::config(env).class == Class::TransferReturnsQuietly
 }
 
 fn require_class(env: &Env, class: Class) -> Config {

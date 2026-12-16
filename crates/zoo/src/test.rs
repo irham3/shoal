@@ -137,6 +137,8 @@ fn transfer_returns_quietly_moves_only_what_exists() {
     z.token.transfer(&z.alice, &z.bob, &5_000_000);
     assert_eq!(z.token.balance(&z.alice), 0);
     assert_eq!(z.token.balance(&z.bob), 1_000_000);
+    z.token.transfer(&z.bob, &z.alice, &-500);
+    assert_eq!(z.token.balance(&z.bob), 1_000_000);
 }
 
 #[test]

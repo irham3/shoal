@@ -28,8 +28,8 @@ pub enum Class {
     Decimals0 = 7,
     /// Reports 18 decimals.
     Decimals18 = 8,
-    /// A transfer of more than the sender holds moves what exists and returns
-    /// without an error.
+    /// A transfer it cannot honor returns without an error: more than the
+    /// sender holds moves what exists, and a negative amount moves nothing.
     TransferReturnsQuietly = 9,
 }
 
