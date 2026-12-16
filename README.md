@@ -9,7 +9,7 @@ shoal is a kit for AMM developers on Stellar: a zoo of SEP-41 tokens that misbeh
 Two Stellar AMM exploits in four months happened where a token meets a pool.
 
 - **Comet, 2026-08-25, 717,518.92 USDC.** The Comet BLND-USDC pool accepted a swap with the same token as input and output. The second write to its books overwrote the first, so the books fell by the amount paid in while the tokens stayed in the pool. [Olympix write-up](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it), [Lumen Loop summary](https://lumenloop.com/knowledge/token-swap-bug-let-attacker-drain-usdc-comet-blnd-usdc-pool-AaIuJWZIf125HxuiaoMoGg).
-- **Aquarius pools holding Ultra Stellar tokens, 2026-12-06, about $119,600.** An oversized maximum in an exact-output swap became a negative amount, and the Ultra yield tokens accepted a negative transfer without moving anything. The pool treated it as paid. [Lumen Loop post-mortem summary](https://lumenloop.com/news/ultra-token-aquarius-post-mortem-december-6-incident), [DefiLlama entry](https://defillama.com/protocol/aquarius-stellar).
+- **Six Aquarius pools holding Ultra Stellar yield tokens, 2026-12-06, about $119,600.** Two bugs combined. The pool did not validate its swap input, so an oversized maximum in an exact-output swap was converted into a negative amount. Ultra's yield token contracts then treated the negative transfer as a no-op that reported success, where the SAC rejects it. Ultra Stellar absorbed the whole loss through its own LP accounts, and no user funds were lost. [Lumen Loop post-mortem summary](https://lumenloop.com/news/ultra-token-aquarius-post-mortem-december-6-incident), [DefiLlama entry](https://defillama.com/protocol/aquarius-stellar).
 
 Pool teams have audits, static scanners and monitoring. What they lack is a shared set of hostile tokens and a harness that checks the pool's books after every step. Run against the Comet code from before the exploit, shoal reports the same-token bug as an I1 failure. Run against the fixed commit, it passes.
 
@@ -135,7 +135,7 @@ To redeploy everything under your own identity: `scripts/deploy-testnet.sh` (nee
 
 ## Limits
 
-- **Aquarius is not tested.** Its contract source is not public, so there is no wasm to load and no adapter. The zoo does cover its token half: `transfer_returns_quietly` accepts a negative transfer and moves nothing, and all three pools here reject negative amounts themselves.
+- **Aquarius is not tested.** Its contract source is not public, so there is no wasm to load and no adapter. The pool-side cause is what the `zero_and_negative` sequence checks: all three pools here reject zero and negative amounts. The token side is in the zoo: `transfer_returns_quietly` accepts a negative transfer and moves nothing.
 - **The fuzzing is simple.** It is a seeded random walk over a fixed set of actions with a small xorshift generator. No coverage guidance and no shrinking.
 - **Two tokens, equal weights.** Every pool is set up with two tokens at 50/50. Weighted and multi-token setups are not exercised yet.
 - **Adapters are needed where interfaces differ.** Three ship. A pool with another interface needs a new adapter file.
