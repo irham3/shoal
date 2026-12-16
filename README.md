@@ -41,6 +41,15 @@ cargo test --workspace
 
 `--target` takes any compiled pool wasm, including one built with an old soroban-sdk. The harness loads it at runtime on a soroban-sdk 30 host, so you never need the pool's original toolchain. Your pool needs an adapter only if its interface differs from the three that ship: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair) and `naive-pool` (our broken fixture). An adapter is one file of under 200 lines; see `crates/harness/src/univ2.rs`.
 
+To test a pool that is already deployed, fetch its wasm first. `shoal fetch` reads the contract instance and its code entry over RPC, checks the sha256 of the code against the hash the instance points to, and saves it to `targets/fetched/` (gitignored):
+
+```bash
+cargo run -p shoal-cli -- fetch CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH
+cargo run -p shoal-cli -- matrix --adapter naive-pool --target targets/fetched/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH.wasm
+```
+
+It only reads ledger entries and never signs or sends a transaction. Testnet uses the public SDF RPC; mainnet needs `--rpc-url`. Use it only on contracts you own or are authorized to test, and report what you find to the pool's team privately.
+
 ## What it tests
 
 ### The token zoo

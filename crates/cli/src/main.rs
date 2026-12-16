@@ -2,6 +2,7 @@
 //! invariant breaks.
 
 mod args;
+mod fetch;
 mod zoo;
 
 use std::{fs, process::ExitCode};
@@ -25,6 +26,9 @@ USAGE:
   shoal zoo list
   shoal zoo mint --class <class> --to <G... or C...> [--amount <whole tokens>]
                  [--network testnet] [--source <stellar identity>] [--deployments <file>]
+  shoal fetch <C... contract id> [--network testnet|mainnet] [--rpc-url <https://...>]
+              read-only: saves the wasm to targets/fetched/ after checking its on-chain hash.
+              Use it only on contracts you own or are authorized to test.
 
 Adapters: balancer-v1 (Comet), univ2-pair (Soroswap pair), naive-pool (our broken fixture;
 --target is optional and defaults to the built-in copy).
@@ -43,6 +47,7 @@ fn main() -> ExitCode {
         ["fuzz"] => fuzz(&args),
         ["zoo", "list"] => zoo::list(&args),
         ["zoo", "mint"] => zoo::mint(&args),
+        ["fetch", contract] => fetch::fetch(contract, &args),
         [] | ["help"] => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

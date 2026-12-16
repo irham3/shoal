@@ -18,6 +18,7 @@ cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --a
 cargo run -p shoal-cli -- matrix --adapter naive-pool
 cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
 cargo run -p shoal-cli -- help
+cargo run -p shoal-cli -- fetch <C... contract id> --network testnet   # read-only, saves to targets/fetched/
 ```
 
 Exit code 0 means no FAIL rows, 1 means at least one FAIL row, 2 means a usage or setup error.
