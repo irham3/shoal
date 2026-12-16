@@ -10,3 +10,4 @@ CLAUDE.md
 *.secret
 *.key
 .stellar/
+targets/fetched/
