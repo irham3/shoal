@@ -127,7 +127,7 @@ pub struct Group<'a> {
 
 impl Group<'_> {
     /// The first row stands for the group: its detail and its repro.
-    pub fn first(&self) -> &Row {
+    pub fn representative(&self) -> &Row {
         self.rows[0]
     }
 
@@ -159,7 +159,7 @@ impl Group<'_> {
             return false;
         }
         match row.status {
-            Status::KnownDesign => self.first().reason == row.reason,
+            Status::KnownDesign => self.representative().reason == row.reason,
             _ => self.sequences[0] == family(&row.sequence) && self.causes[0] == row.cause,
         }
     }
@@ -220,7 +220,7 @@ fn plural(n: usize, word: &str) -> String {
 }
 
 /// For example `288 checks: 269 PASS, 9 FAIL rows in 1 root cause, ...`.
-pub fn summary(rows: &[Row]) -> String {
+fn summary(rows: &[Row]) -> String {
     let groups = groups(rows);
     let part = |status: Status| {
         let n = count(rows, status);
@@ -259,7 +259,7 @@ fn explain(row: &Row) -> &str {
 pub fn text(rows: &[Row], verbose: bool) -> String {
     let mut out = String::new();
     for group in groups(rows) {
-        let first = group.first();
+        let first = group.representative();
         out.push_str(&format!("{:<12} {}\n", group.status.label(), group.title()));
         if group.status == Status::KnownDesign {
             out.push_str(&format!(
@@ -296,6 +296,15 @@ pub fn text(rows: &[Row], verbose: bool) -> String {
     out
 }
 
+/// A row's explanation for Markdown, with the source link for KNOWN-DESIGN.
+fn md_detail(row: &Row) -> String {
+    if row.status == Status::KnownDesign {
+        md_cell(&format!("{} ([source]({}))", row.reason, row.source))
+    } else {
+        md_cell(&row.detail)
+    }
+}
+
 fn md_cell(text: &str) -> String {
     text.replace('|', "\\|").replace('\n', " ")
 }
@@ -318,12 +327,7 @@ pub fn markdown(rows: &[Row]) -> String {
     out.push_str(&summary(rows));
     out.push_str("\n\n## Root causes\n\n| result | sequences | invariant | causes | classes | rows | detail | repro |\n|---|---|---|---|---|---|---|---|\n");
     for group in groups(rows) {
-        let first = group.first();
-        let detail = if group.status == Status::KnownDesign {
-            format!("{} ([source]({}))", first.reason, first.source)
-        } else {
-            first.detail.clone()
-        };
+        let first = group.representative();
         let repro = if group.status == Status::Fail {
             format!("`{}`", md_cell(&first.repro))
         } else {
@@ -337,7 +341,7 @@ pub fn markdown(rows: &[Row]) -> String {
             group.causes.join(", "),
             group.classes.join(", "),
             group.rows.len(),
-            md_cell(&detail),
+            md_detail(first),
             repro,
         ));
     }
@@ -349,7 +353,7 @@ pub fn markdown(rows: &[Row]) -> String {
             md_cell(&r.sequence),
             r.invariant,
             r.status.label(),
-            md_cell(explain(r)),
+            md_detail(r),
             md_cell(&r.repro),
         ));
     }
@@ -370,6 +374,11 @@ fn json_str(text: &str) -> String {
     }
     out.push('"');
     out
+}
+
+fn json_array<S: AsRef<str>>(items: &[S]) -> String {
+    let items: Vec<String> = items.iter().map(|i| json_str(i.as_ref())).collect();
+    format!("[{}]", items.join(", "))
 }
 
 fn json_object(fields: &[(&str, String)]) -> String {
@@ -398,16 +407,13 @@ pub fn json(rows: &[Row]) -> String {
     let group_items: Vec<String> = groups
         .iter()
         .map(|g| {
-            let classes: Vec<String> = g.classes.iter().map(|c| json_str(c)).collect();
-            let sequences: Vec<String> = g.sequences.iter().map(|s| json_str(s)).collect();
-            let causes: Vec<String> = g.causes.iter().map(|c| json_str(c)).collect();
-            let first = g.first();
+            let first = g.representative();
             let fields = [
                 ("result", json_str(g.status.label())),
-                ("sequences", format!("[{}]", sequences.join(", "))),
+                ("sequences", json_array(&g.sequences)),
                 ("invariant", json_str(g.invariant)),
-                ("causes", format!("[{}]", causes.join(", "))),
-                ("classes", format!("[{}]", classes.join(", "))),
+                ("causes", json_array(&g.causes)),
+                ("classes", json_array(&g.classes)),
                 ("rows", g.rows.len().to_string()),
                 ("detail", json_str(&first.detail)),
                 ("reason", json_str(&first.reason)),
@@ -480,12 +486,29 @@ mod tests {
         let groups = groups(&rows);
         assert_eq!(groups.len(), 3);
         assert_eq!(groups[0].classes, ["fee_on_transfer", "rebase_up"]);
-        assert_eq!(groups[0].first().repro, "repro fee_on_transfer");
+        assert_eq!(groups[0].representative().repro, "repro fee_on_transfer");
         assert_eq!(groups[1].invariant, "I2");
         assert_eq!(
             (groups[2].sequences[0].as_str(), groups[2].rows.len()),
             ("fuzz", 2)
         );
+    }
+
+    #[test]
+    fn known_design_rows_group_by_documented_reason() {
+        let known = |sequence: &str, reason: &str| Row {
+            status: Status::KnownDesign,
+            reason: reason.into(),
+            ..row("fee_on_transfer", sequence, "I1")
+        };
+        let rows = [
+            known("swap_round_trip", "books the named amount"),
+            known("donation", "books the named amount"),
+            known("donation", "another documented reason"),
+        ];
+        let groups = groups(&rows);
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0].sequences, ["swap_round_trip", "donation"]);
     }
 
     #[test]
