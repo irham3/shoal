@@ -4,7 +4,7 @@
 use soroban_sdk::{contract, contractclient, contractimpl, Address, Env};
 
 use crate::{
-    adapter::{call_error, Accounting, CallError, PoolAdapter},
+    adapter::{call_error, two_of, Accounting, AdapterKind, CallError, PoolAdapter},
     asset::Asset,
 };
 
@@ -49,10 +49,12 @@ impl UniV2Pair {
     pub fn setup(
         env: &Env,
         wasm: &[u8],
-        tokens: [Asset; 2],
+        tokens: Vec<Asset>,
         lp: &Address,
-        amounts: [i128; 2],
+        amounts: &[i128],
     ) -> Result<Self, CallError> {
+        let tokens = two_of(AdapterKind::UniV2Pair, tokens)?;
+        let amounts = two_of(AdapterKind::UniV2Pair, amounts.to_vec())?;
         // The pair requires token_0 < token_1.
         let (tokens, amounts) = if tokens[0].address < tokens[1].address {
             (tokens, amounts)
@@ -71,7 +73,7 @@ impl UniV2Pair {
             pair,
             tokens,
         };
-        adapter.deposit(lp, amounts)?;
+        adapter.deposit(lp, &amounts)?;
         Ok(adapter)
     }
 
@@ -105,7 +107,7 @@ impl PoolAdapter for UniV2Pair {
         &self.pair
     }
 
-    fn tokens(&self) -> &[Asset; 2] {
+    fn tokens(&self) -> &[Asset] {
         &self.tokens
     }
 
@@ -136,7 +138,8 @@ impl PoolAdapter for UniV2Pair {
         Ok(out)
     }
 
-    fn deposit(&self, user: &Address, amounts: [i128; 2]) -> Result<(), CallError> {
+    fn deposit(&self, user: &Address, amounts: &[i128]) -> Result<(), CallError> {
+        let amounts = two_of(AdapterKind::UniV2Pair, amounts.to_vec())?;
         for (token, amount) in self.tokens.iter().zip(amounts) {
             if !token.transfer(&self.env, user, &self.pair, amount) {
                 return Err("transfer into the pair failed".into());
@@ -162,9 +165,9 @@ impl PoolAdapter for UniV2Pair {
         Ok(())
     }
 
-    fn books(&self) -> [i128; 2] {
+    fn books(&self) -> Vec<i128> {
         let (r0, r1) = self.client().get_reserves();
-        [r0, r1]
+        vec![r0, r1]
     }
 
     fn resync(&self) -> Result<(), CallError> {

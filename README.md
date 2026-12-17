@@ -220,7 +220,7 @@ To redeploy everything under your own identity: `scripts/deploy-testnet.sh` (nee
 
 - **Aquarius is not tested.** Its contract source is not public, so there is no wasm to load and no adapter. The pool-side cause is what the `zero_and_negative` sequence checks: all three pools here reject zero and negative amounts. The token side is in the zoo: `transfer_returns_quietly` accepts a negative transfer and moves nothing.
 - **The fuzzing is simple.** It is a seeded random walk over a fixed set of actions with a small xorshift generator. No coverage guidance and no shrinking.
-- **Two tokens, equal weights.** Every pool is set up with two tokens at 50/50. Weighted and multi-token setups are not exercised yet.
+- **Three layouts, Comet only.** `--layout` picks 50/50 (the default), 80/20 or three tokens at equal weight (`3x33`). Only the Comet adapter can set up the last two; Soroswap pairs and the naive pool are two-token 50/50 by design. Comet gives the same result in every layout: ef4cbfad has 9 FAIL rows in 1 root cause, d2fa3a4b has none.
 - **Adapters are needed where interfaces differ.** Three ship. A pool with another interface needs a new adapter file.
 - **KNOWN-DESIGN is a judgment.** Each entry cites its source, but deciding that a broken invariant is acceptable for a pool is a call for the pool's team to make.
 - **Third-party wasm only.** `targets/` holds compiled wasm with each project's license and a `SOURCE.md` naming the repository, commit and build command. No third-party source is in this repository. `scripts/build-targets.sh` rebuilds them with Rust 1.76.0.
