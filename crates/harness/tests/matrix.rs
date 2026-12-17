@@ -1,6 +1,6 @@
 //! Regression rows the README promises: Comet fails at the exploited commit
-//! and passes at the fix, Soroswap shows only known-design rows, and the
-//! deliberately broken fixture fails.
+//! and passes at the fix, in every layout, Soroswap shows only known-design
+//! rows, and the deliberately broken fixture fails.
 
 use shoal_harness::{
     adapter::AdapterKind,
@@ -11,25 +11,26 @@ use shoal_harness::{
     scenario::{fixed_sequences, fuzz_sequence, run, Placement},
 };
 
+const COMET_EXPLOITED: &[u8] = include_bytes!("../../../targets/comet-ef4cbfad.wasm");
+const COMET_FIXED: &[u8] = include_bytes!("../../../targets/comet-d2fa3a4b.wasm");
+
 fn matrix(kind: AdapterKind, target: &str, wasm: &[u8]) -> Vec<Row> {
+    matrix_in(kind, Layout::Even2, target, wasm)
+}
+
+fn matrix_in(kind: AdapterKind, layout: Layout, target: &str, wasm: &[u8]) -> Vec<Row> {
     let outcomes: Vec<_> = Subject::all()
         .into_iter()
         .flat_map(|subject| {
             fixed_sequences().into_iter().filter_map(move |seq| {
-                run(
-                    kind,
-                    wasm,
-                    Placement::for_layout(Layout::Even2),
-                    subject,
-                    &seq,
-                )
+                run(kind, wasm, Placement::for_layout(layout), subject, &seq)
             })
         })
         .collect();
     report::rows(
         target,
         kind,
-        Layout::Even2,
+        layout,
         &outcomes,
         &known_design::for_adapter(kind),
     )
@@ -45,20 +46,54 @@ fn comet_exploited_commit_fails_books_on_same_token_swap() {
     let rows = matrix(
         AdapterKind::BalancerV1,
         "targets/comet-ef4cbfad.wasm",
-        include_bytes!("../../../targets/comet-ef4cbfad.wasm"),
+        COMET_EXPLOITED,
     );
     assert!(has(&rows, Status::Fail, "same_token_swap", "I1"));
 }
 
 #[test]
-fn comet_fixed_commit_has_no_fail_rows() {
-    let rows = matrix(
+fn comet_exploited_commit_fails_books_on_same_token_swap_in_3x33() {
+    let rows = matrix_in(
         AdapterKind::BalancerV1,
-        "targets/comet-d2fa3a4b.wasm",
-        include_bytes!("../../../targets/comet-d2fa3a4b.wasm"),
+        Layout::Even3,
+        "targets/comet-ef4cbfad.wasm",
+        COMET_EXPLOITED,
     );
+    assert!(has(&rows, Status::Fail, "same_token_swap", "I1"));
+}
+
+fn assert_no_fail_rows(rows: &[Row]) {
     let fails: Vec<_> = rows.iter().filter(|r| r.status == Status::Fail).collect();
     assert!(fails.is_empty(), "{fails:#?}");
+}
+
+#[test]
+fn comet_fixed_commit_has_no_fail_rows_in_80_20() {
+    assert_no_fail_rows(&matrix_in(
+        AdapterKind::BalancerV1,
+        Layout::Weighted80_20,
+        "targets/comet-d2fa3a4b.wasm",
+        COMET_FIXED,
+    ));
+}
+
+#[test]
+fn comet_fixed_commit_has_no_fail_rows_in_3x33() {
+    assert_no_fail_rows(&matrix_in(
+        AdapterKind::BalancerV1,
+        Layout::Even3,
+        "targets/comet-d2fa3a4b.wasm",
+        COMET_FIXED,
+    ));
+}
+
+#[test]
+fn comet_fixed_commit_has_no_fail_rows() {
+    assert_no_fail_rows(&matrix(
+        AdapterKind::BalancerV1,
+        "targets/comet-d2fa3a4b.wasm",
+        COMET_FIXED,
+    ));
 }
 
 #[test]
