@@ -21,9 +21,9 @@ const USAGE: &str = "\
 shoal: throw misbehaving tokens at a Soroban pool and see which invariant breaks
 
 USAGE:
-  shoal matrix --adapter <name> [--target <pool.wasm>] [--md <file>] [--json <file>]
-  shoal run    --adapter <name> [--target <pool.wasm>] --class <class> --sequence <name>
-  shoal fuzz   --adapter <name> [--target <pool.wasm>] [--class <class>|all] [--seed N] [--steps N] [--runs N]
+  shoal matrix --adapter <name> [--target <pool.wasm>] [--layout <layout>] [--md <file>] [--json <file>]
+  shoal run    --adapter <name> [--target <pool.wasm>] [--layout <layout>] --class <class> --sequence <name>
+  shoal fuzz   --adapter <name> [--target <pool.wasm>] [--layout <layout>] [--class <class>|all] [--seed N] [--steps N] [--runs N]
   shoal zoo list
   shoal zoo mint --class <class> --to <G... or C...> [--amount <whole tokens>]
                  [--network testnet] [--source <stellar identity>] [--deployments <file>]
@@ -33,6 +33,10 @@ USAGE:
 
 Adapters: balancer-v1 (Comet), univ2-pair (Soroswap pair), naive-pool (our broken fixture;
 --target is optional and defaults to the built-in copy).
+
+Layouts: 50/50 (default), 80/20 and 3x33 (three tokens, equal weights). Only
+balancer-v1 takes weights or a third token. The 50/50 pool tests the token against a
+plain token; the others put it last and swap it against token 0.
 
 Reports group non-PASS rows by root cause. Add --verbose to matrix, run or fuzz
 to list every row as well.
@@ -69,9 +73,11 @@ fn usage_error(message: &str) -> ExitCode {
     ExitCode::from(2)
 }
 
-/// The pool under test: adapter, wasm bytes and the path for reports.
+/// The pool under test: adapter, layout, wasm bytes and the path for
+/// reports.
 struct Target {
     kind: AdapterKind,
+    layout: Layout,
     path: String,
     wasm: Vec<u8>,
 }
@@ -95,7 +101,24 @@ fn target(args: &Args) -> Result<Target, String> {
     } else {
         fs::read(&path).map_err(|e| format!("cannot read {path}: {e}"))?
     };
-    Ok(Target { kind, path, wasm })
+    let layout = match args.get("layout") {
+        None => Layout::default(),
+        Some(name) => Layout::from_name(name).ok_or_else(|| {
+            let known: Vec<_> = Layout::ALL.iter().map(|l| l.name()).collect();
+            format!(
+                "unknown layout '{name}', expected one of {}",
+                known.join(", ")
+            )
+        })?,
+    };
+    kind.check_weights(layout.weights())
+        .map_err(|e| format!("--layout {}: {e}", layout.name()))?;
+    Ok(Target {
+        kind,
+        layout,
+        path,
+        wasm,
+    })
 }
 
 fn subjects(args: &Args) -> Result<Vec<Subject>, String> {
@@ -119,6 +142,7 @@ fn rows_for(t: &Target, outcomes: &[Outcome]) -> Vec<Row> {
     report::rows(
         &t.path,
         t.kind,
+        t.layout,
         outcomes,
         &known_design::for_adapter(t.kind),
     )
@@ -132,7 +156,7 @@ fn run_all(t: &Target, subjects: &[Subject], sequences: &[Sequence]) -> Vec<Outc
                 run(
                     t.kind,
                     &t.wasm,
-                    Placement::for_layout(Layout::Even2),
+                    Placement::for_layout(t.layout),
                     subject,
                     seq,
                 )
@@ -142,7 +166,9 @@ fn run_all(t: &Target, subjects: &[Subject], sequences: &[Sequence]) -> Vec<Outc
 }
 
 fn matrix(args: &Args) -> Result<ExitCode, String> {
-    args.only(&["adapter", "target", "md", "json", "class", "verbose"])?;
+    args.only(&[
+        "adapter", "target", "layout", "md", "json", "class", "verbose",
+    ])?;
     let t = target(args)?;
     let rows = rows_for(&t, &run_all(&t, &subjects(args)?, &fixed_sequences()));
     print!("{}", report::text(&rows, args.flag("verbose")));
@@ -157,7 +183,9 @@ fn matrix(args: &Args) -> Result<ExitCode, String> {
 }
 
 fn run_one(args: &Args) -> Result<ExitCode, String> {
-    args.only(&["adapter", "target", "class", "sequence", "verbose"])?;
+    args.only(&[
+        "adapter", "target", "layout", "class", "sequence", "verbose",
+    ])?;
     let t = target(args)?;
     let class = args.require("class")?;
     let subject = Subject::from_name(class)
@@ -176,7 +204,7 @@ fn run_one(args: &Args) -> Result<ExitCode, String> {
     let Some(outcome) = run(
         t.kind,
         &t.wasm,
-        Placement::for_layout(Layout::Even2),
+        Placement::for_layout(t.layout),
         subject,
         &sequence,
     ) else {
@@ -202,7 +230,7 @@ fn run_one(args: &Args) -> Result<ExitCode, String> {
 
 fn fuzz(args: &Args) -> Result<ExitCode, String> {
     args.only(&[
-        "adapter", "target", "class", "seed", "steps", "runs", "verbose",
+        "adapter", "target", "layout", "class", "seed", "steps", "runs", "verbose",
     ])?;
     let t = target(args)?;
     let seed: u64 = args.number("seed", 1)?;

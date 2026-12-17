@@ -26,7 +26,13 @@ fn matrix(kind: AdapterKind, target: &str, wasm: &[u8]) -> Vec<Row> {
             })
         })
         .collect();
-    report::rows(target, kind, &outcomes, &known_design::for_adapter(kind))
+    report::rows(
+        target,
+        kind,
+        Layout::Even2,
+        &outcomes,
+        &known_design::for_adapter(kind),
+    )
 }
 
 fn has(rows: &[Row], status: Status, sequence: &str, invariant: &str) -> bool {

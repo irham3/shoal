@@ -81,6 +81,19 @@ impl AdapterKind {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
     }
 
+    /// Whether this kind of pool can be set up with these relative weights,
+    /// one per token.
+    pub fn check_weights(self, weights: &[i128]) -> Result<(), CallError> {
+        if self == AdapterKind::BalancerV1 || (weights.len() == 2 && equal_weights(weights)) {
+            Ok(())
+        } else {
+            Err(format!(
+                "{} pools take two tokens at equal weight",
+                self.name()
+            ))
+        }
+    }
+
     /// Deploys `wasm` with `tokens` at relative `weights` and seeds it from
     /// `lp` with `amounts` of each token. `lp` must already hold the tokens.
     /// Only Balancer v1 pools take weights; the others need them equal.
@@ -93,9 +106,7 @@ impl AdapterKind {
         lp: &Address,
         amounts: &[i128],
     ) -> Result<Box<dyn PoolAdapter>, CallError> {
-        if self != AdapterKind::BalancerV1 && !equal_weights(weights) {
-            return Err(format!("{} pools have no token weights", self.name()));
-        }
+        self.check_weights(weights)?;
         Ok(match self {
             AdapterKind::BalancerV1 => {
                 Box::new(BalancerV1::setup(env, wasm, tokens, weights, lp, amounts)?)
