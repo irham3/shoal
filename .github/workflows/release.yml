@@ -2,7 +2,7 @@ name: release
 
 # A `v*` tag builds the shoal CLI for two platforms and publishes a GitHub
 # release with SHA256SUMS. A manual run, or a pull request that changes this
-# file, builds and uploads the archives as workflow artifacts only.
+# file, builds the archives and checks SHA256SUMS without publishing.
 on:
   push:
     tags: ["v*"]
@@ -58,7 +58,7 @@ jobs:
       TAG: ${{ github.ref_name }}
       REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
@@ -69,3 +69,23 @@ jobs:
         run: |
           gh release create "$TAG" dist/*.tar.gz dist/SHA256SUMS \
             --repo "$REPO" --title "shoal $TAG" --generate-notes --verify-tag
+
+  # Without a tag, check the same download and checksum steps and that both
+  # archives arrive. Publishes nothing.
+  dry-run:
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum ./*.tar.gz | sed 's| \./| |' > SHA256SUMS && cat SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 2
+          grep -q aarch64-apple-darwin SHA256SUMS
+          grep -q x86_64-unknown-linux-gnu SHA256SUMS
+          sha256sum -c SHA256SUMS
