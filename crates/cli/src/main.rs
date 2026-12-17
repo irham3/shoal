@@ -33,6 +33,9 @@ USAGE:
 Adapters: balancer-v1 (Comet), univ2-pair (Soroswap pair), naive-pool (our broken fixture;
 --target is optional and defaults to the built-in copy).
 
+Reports group non-PASS rows by root cause. Add --verbose to matrix, run or fuzz
+to list every row as well.
+
 Exit codes: 0 no FAIL rows, 1 at least one FAIL row, 2 usage or setup error.";
 
 fn main() -> ExitCode {
@@ -132,10 +135,10 @@ fn run_all(t: &Target, subjects: &[Subject], sequences: &[Sequence]) -> Vec<Outc
 }
 
 fn matrix(args: &Args) -> Result<ExitCode, String> {
-    args.only(&["adapter", "target", "md", "json", "class"])?;
+    args.only(&["adapter", "target", "md", "json", "class", "verbose"])?;
     let t = target(args)?;
     let rows = rows_for(&t, &run_all(&t, &subjects(args)?, &fixed_sequences()));
-    print!("{}", report::text(&rows));
+    print!("{}", report::text(&rows, args.flag("verbose")));
     if let Some(path) = args.get("md") {
         fs::write(path, report::markdown(&rows))
             .map_err(|e| format!("cannot write {path}: {e}"))?;
@@ -147,7 +150,7 @@ fn matrix(args: &Args) -> Result<ExitCode, String> {
 }
 
 fn run_one(args: &Args) -> Result<ExitCode, String> {
-    args.only(&["adapter", "target", "class", "sequence"])?;
+    args.only(&["adapter", "target", "class", "sequence", "verbose"])?;
     let t = target(args)?;
     let class = args.require("class")?;
     let subject = Subject::from_name(class)
@@ -180,12 +183,14 @@ fn run_one(args: &Args) -> Result<ExitCode, String> {
         println!("{} {mark} {}", check.invariant.code(), check.detail);
     }
     let rows = rows_for(&t, std::slice::from_ref(&outcome));
-    print!("{}", report::text(&rows));
+    print!("{}", report::text(&rows, args.flag("verbose")));
     Ok(exit_for(&rows))
 }
 
 fn fuzz(args: &Args) -> Result<ExitCode, String> {
-    args.only(&["adapter", "target", "class", "seed", "steps", "runs"])?;
+    args.only(&[
+        "adapter", "target", "class", "seed", "steps", "runs", "verbose",
+    ])?;
     let t = target(args)?;
     let seed: u64 = args.number("seed", 1)?;
     let steps: usize = args.number("steps", 40)?;
@@ -198,6 +203,6 @@ fn fuzz(args: &Args) -> Result<ExitCode, String> {
         .map(|s| fuzz_sequence(s, steps))
         .collect();
     let rows = rows_for(&t, &run_all(&t, &subjects(args)?, &sequences));
-    print!("{}", report::text(&rows));
+    print!("{}", report::text(&rows, args.flag("verbose")));
     Ok(exit_for(&rows))
 }
