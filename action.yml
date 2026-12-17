@@ -1,0 +1,93 @@
+name: shoal
+description: Run misbehaving-token invariant checks against a Soroban AMM pool wasm.
+author: irham3
+branding:
+  icon: alert-triangle
+  color: blue
+
+inputs:
+  adapter:
+    description: Pool interface. One of balancer-v1, univ2-pair, naive-pool.
+    required: true
+  target:
+    description: Path to the compiled pool wasm, relative to the workspace. Not needed for naive-pool.
+    required: false
+    default: ""
+  version:
+    description: >-
+      Release tag to download (for example v0.1.0). Leave empty to build shoal
+      from the action's own source, which matches the action ref but takes a few minutes.
+    required: false
+    default: ""
+  report-dir:
+    description: Directory for the Markdown and JSON reports.
+    required: false
+    default: shoal-report
+
+outputs:
+  fail-root-causes:
+    description: Number of FAIL root causes.
+    value: ${{ steps.run.outputs.fail-root-causes }}
+  report-json:
+    description: Path to the JSON report.
+    value: ${{ steps.run.outputs.report-json }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install shoal from a release
+      if: inputs.version != ''
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }}
+        ACTION_REPO: ${{ github.action_repository || 'irham3/shoal' }}
+      run: |
+        set -euo pipefail
+        [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must look like v1.2.3"; exit 2; }
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) triple=x86_64-unknown-linux-gnu ;;
+          macOS-ARM64) triple=aarch64-apple-darwin ;;
+          *) echo "no prebuilt shoal for $RUNNER_OS-$RUNNER_ARCH; leave version empty to build from source"; exit 2 ;;
+        esac
+        dir="$RUNNER_TEMP/shoal-dl"; mkdir -p "$dir"; cd "$dir"
+        name="shoal-$VERSION-$triple"
+        gh release download "$VERSION" --repo "$ACTION_REPO" --pattern "$name.tar.gz" --pattern SHA256SUMS
+        grep " $name.tar.gz\$" SHA256SUMS | sha256sum -c -
+        tar -xzf "$name.tar.gz"
+        echo "$dir/$name" >> "$GITHUB_PATH"
+
+    - name: Build shoal from source
+      if: inputs.version == ''
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        rustup show active-toolchain >/dev/null 2>&1 || rustup toolchain install
+        cargo install --path crates/cli --locked --root "$RUNNER_TEMP/shoal-src"
+        echo "$RUNNER_TEMP/shoal-src/bin" >> "$GITHUB_PATH"
+
+    - name: Run the matrix
+      id: run
+      shell: bash
+      env:
+        ADAPTER: ${{ inputs.adapter }}
+        TARGET: ${{ inputs.target }}
+        REPORT_DIR: ${{ inputs.report-dir }}
+      run: |
+        set -uo pipefail
+        mkdir -p "$REPORT_DIR"
+        args=(matrix --adapter "$ADAPTER" --md "$REPORT_DIR/report.md" --json "$REPORT_DIR/report.json")
+        [[ -n "$TARGET" ]] && args+=(--target "$TARGET")
+        shoal "${args[@]}"
+        code=$?
+        if [[ -f "$REPORT_DIR/report.md" ]]; then
+          cat "$REPORT_DIR/report.md" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        causes=0
+        if [[ -f "$REPORT_DIR/report.json" ]] && command -v jq >/dev/null; then
+          causes=$(jq '(.summary?.fail_root_causes?) // 0' "$REPORT_DIR/report.json")
+        fi
+        echo "fail-root-causes=$causes" >> "$GITHUB_OUTPUT"
+        echo "report-json=$REPORT_DIR/report.json" >> "$GITHUB_OUTPUT"
+        exit "$code"
