@@ -614,6 +614,9 @@ pub fn run(
     let trader_before = world.held(&world.trader);
     let pool_before = world.pool_held();
     let accounting = world.pool.accounting();
+    // Pool order. Only equal-weight adapters reorder tokens, so the layout's
+    // order holds.
+    let weights = placement.layout.weights();
 
     for (step, action) in sequence.actions.iter().copied().enumerate() {
         if !action.applies_to(subject, &subject_asset) {
@@ -654,7 +657,7 @@ pub fn run(
                     .collect(),
                 Accounting::BalanceBased => world.pool.books(),
             };
-            if k_decreased(&books_before, &settled) {
+            if k_decreased(weights, &books_before, &settled) {
                 rec.record(
                     Invariant::K,
                     Verdict::Fail,
@@ -673,7 +676,7 @@ pub fn run(
         .zip(&trader_before)
         .map(|(after, before)| after - before)
         .collect();
-    let value = value_in_token0(&delta, &pool_before);
+    let value = value_in_token0(weights, &delta, &pool_before);
     if value > 0 {
         rec.record(
             Invariant::Value,
