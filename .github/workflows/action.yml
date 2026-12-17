@@ -25,7 +25,7 @@ jobs:
           target: targets/comet-d2fa3a4b.wasm
           report-dir: report-fixed
 
-      - name: Naive pool fails
+      - name: Naive pool fails the job
         id: naive
         continue-on-error: true
         uses: ./
@@ -33,13 +33,22 @@ jobs:
           adapter: naive-pool
           report-dir: report-naive
 
+      - name: Naive pool, outputs only
+        id: naive-outputs
+        uses: ./
+        with:
+          adapter: naive-pool
+          report-dir: report-naive-outputs
+          fail-on-findings: "false"
+
       - name: Check the naive pool failed with root causes
         env:
           OUTCOME: ${{ steps.naive.outcome }}
-          CAUSES: ${{ steps.naive.outputs.fail-root-causes }}
+          CODE: ${{ steps.naive-outputs.outputs.exit-code }}
+          CAUSES: ${{ steps.naive-outputs.outputs.fail-root-causes }}
         run: |
-          echo "outcome=$OUTCOME fail-root-causes=$CAUSES"
-          [[ "$OUTCOME" == failure && "$CAUSES" -gt 0 ]]
+          echo "outcome=$OUTCOME exit-code=$CODE fail-root-causes=$CAUSES"
+          [[ "$OUTCOME" == failure && "$CODE" == 1 && "$CAUSES" -gt 0 ]]
 
       - name: Prebuilt release runs
         id: release
