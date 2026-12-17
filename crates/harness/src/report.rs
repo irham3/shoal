@@ -117,7 +117,8 @@ pub struct Group<'a> {
     pub sequences: Vec<String>,
     pub invariant: &'static str,
     pub status: Status,
-    pub cause: &'static str,
+    /// Distinct triggering actions. One for FAIL and NOTE groups.
+    pub causes: Vec<&'static str>,
     /// Distinct token classes, in the order they first appear.
     pub classes: Vec<&'static str>,
     /// Every row in the group, in input order.
@@ -148,7 +149,7 @@ impl Group<'_> {
                 "{} {} ({}), {classes}",
                 self.sequences.join(", "),
                 self.invariant,
-                self.cause
+                self.causes[0]
             )
         }
     }
@@ -159,7 +160,7 @@ impl Group<'_> {
         }
         match row.status {
             Status::KnownDesign => self.first().reason == row.reason,
-            _ => self.sequences[0] == family(&row.sequence) && self.cause == row.cause,
+            _ => self.sequences[0] == family(&row.sequence) && self.causes[0] == row.cause,
         }
     }
 }
@@ -183,6 +184,9 @@ pub fn groups(rows: &[Row]) -> Vec<Group<'_>> {
                 if !group.classes.contains(&row.subject) {
                     group.classes.push(row.subject);
                 }
+                if !group.causes.contains(&row.cause) {
+                    group.causes.push(row.cause);
+                }
                 if !group.sequences.iter().any(|s| s == fam) {
                     group.sequences.push(fam.to_string());
                 }
@@ -192,7 +196,7 @@ pub fn groups(rows: &[Row]) -> Vec<Group<'_>> {
                 sequences: vec![fam.to_string()],
                 invariant: row.invariant,
                 status: row.status,
-                cause: row.cause,
+                causes: vec![row.cause],
                 classes: vec![row.subject],
                 rows: vec![row],
             }),
@@ -312,7 +316,7 @@ pub fn markdown(rows: &[Row]) -> String {
         ));
     }
     out.push_str(&summary(rows));
-    out.push_str("\n\n## Root causes\n\n| result | sequences | invariant | cause | classes | rows | detail | repro |\n|---|---|---|---|---|---|---|---|\n");
+    out.push_str("\n\n## Root causes\n\n| result | sequences | invariant | causes | classes | rows | detail | repro |\n|---|---|---|---|---|---|---|---|\n");
     for group in groups(rows) {
         let first = group.first();
         let detail = if group.status == Status::KnownDesign {
@@ -330,7 +334,7 @@ pub fn markdown(rows: &[Row]) -> String {
             group.status.label(),
             md_cell(&group.sequences.join(", ")),
             group.invariant,
-            group.cause,
+            group.causes.join(", "),
             group.classes.join(", "),
             group.rows.len(),
             md_cell(&detail),
@@ -396,12 +400,13 @@ pub fn json(rows: &[Row]) -> String {
         .map(|g| {
             let classes: Vec<String> = g.classes.iter().map(|c| json_str(c)).collect();
             let sequences: Vec<String> = g.sequences.iter().map(|s| json_str(s)).collect();
+            let causes: Vec<String> = g.causes.iter().map(|c| json_str(c)).collect();
             let first = g.first();
             let fields = [
                 ("result", json_str(g.status.label())),
                 ("sequences", format!("[{}]", sequences.join(", "))),
                 ("invariant", json_str(g.invariant)),
-                ("cause", json_str(g.cause)),
+                ("causes", format!("[{}]", causes.join(", "))),
                 ("classes", format!("[{}]", classes.join(", "))),
                 ("rows", g.rows.len().to_string()),
                 ("detail", json_str(&first.detail)),
