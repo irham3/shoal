@@ -1,22 +1,22 @@
 # Results
 
-Every row below comes from one command run in a fresh clone. The full reports, with a replay command for every row that is not PASS, are in [`docs/reports/`](reports/).
+Every row below comes from one command run in a fresh clone. Reports group the rows that are not PASS by root cause: one bug that shows up with nine token classes is one FAIL root cause covering nine rows. The full reports, with a replay command for every root cause and every row, are in [`docs/reports/`](reports/).
 
 A matrix run plays 9 fixed sequences against a pool seeded with each of 11 token behaviors (the nine zoo classes plus a real SAC with authorization revoke and one with clawback) and checks 4 invariants per sequence. Sequences that need an issuer power the token lacks are skipped, which leaves 72 sequences and 288 checks per target.
 
 | Target | Command | Exit | Result |
 |---|---|---|---|
-| Comet `ef4cbfad` (exploited 2026-08-25) | `cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1` | 1 | 269 PASS, **9 FAIL**, 10 KNOWN-DESIGN. Every FAIL is I1 on `same_token_swap`: the books drop by the amount paid in. This is the bug class of the August exploit. |
-| Comet `d2fa3a4b` (the fix) | `cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1` | 0 | 280 PASS, 0 FAIL, 8 KNOWN-DESIGN. The same-token swap is rejected. |
-| Soroswap pair `2adfed2` | `cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair` | 0 | 273 PASS, 0 FAIL, 15 KNOWN-DESIGN, among them `skim` paying a rebase to any caller and swaps blocked until `sync`. |
-| `fixtures/naive-pool` (ours, broken on purpose) | `cargo run -p shoal-cli -- matrix --adapter naive-pool` | 1 | 269 PASS, 19 FAIL. Same-token swaps break I1 for every token. Fee-on-transfer also breaks I1 and I2, and quiet transfers break I1, I2 and I3. |
+| Comet `ef4cbfad` (exploited 2026-08-25) | `cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1` | 1 | **1 FAIL root cause**: I1 on `same_token_swap`, across 9 token classes (9 rows). The books drop by the amount paid in, the bug class of the August exploit. 269 PASS, 10 KNOWN-DESIGN rows in 5 root causes. |
+| Comet `d2fa3a4b` (the fix) | `cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1` | 0 | 0 FAIL. The same-token swap is rejected. 280 PASS, 8 KNOWN-DESIGN rows in 5 root causes. |
+| Soroswap pair `2adfed2` | `cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair` | 0 | 0 FAIL. 273 PASS, 15 KNOWN-DESIGN rows in 5 root causes, among them `skim` paying a rebase to any caller and swaps blocked until `sync`. |
+| `fixtures/naive-pool` (ours, broken on purpose) | `cargo run -p shoal-cli -- matrix --adapter naive-pool` | 1 | 9 FAIL root causes (19 rows). The same-token swap breaks I1 for all 11 token behaviors. Fee-on-transfer breaks I1 and I2 in several sequences, and quiet transfers break I1, I2 and I3. 269 PASS. |
 
 Seeded fuzz, 10 seeds of 40 random steps per token behavior:
 
 | Target | Command | Exit | Result |
 |---|---|---|---|
-| Comet `d2fa3a4b` | `cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10` | 0 | 418 PASS, 0 FAIL, 22 KNOWN-DESIGN |
-| Comet `ef4cbfad` | `cargo run -p shoal-cli -- fuzz --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10` | 1 | 318 PASS, 90 FAIL, 32 KNOWN-DESIGN. Random sequences reach a same-token swap on their own. |
+| Comet `d2fa3a4b` | `cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10` | 0 | 0 FAIL. 418 PASS, 22 KNOWN-DESIGN rows in 4 root causes. |
+| Comet `ef4cbfad` | `cargo run -p shoal-cli -- fuzz --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10` | 1 | 1 FAIL root cause (90 rows): random sequences reach the same-token swap on their own. 318 PASS, 32 KNOWN-DESIGN rows in 4 root causes. |
 
 ## What KNOWN-DESIGN means here
 
@@ -26,6 +26,8 @@ A KNOWN-DESIGN row is an invariant that did break, for a reason that is document
 - A token whose `transfer_from` returns quietly when the sender is short breaks SEP-41, and Comet relies on SEP-41 there.
 - The Soroswap pair pays any surplus to whoever calls `skim`, and needs `sync` after a balance drops. Both are documented Uniswap V2 behavior.
 - A token whose `balance` over-reports breaks SEP-41, and any pool that reads balances books the lie.
+
+Add `--verbose` to any command to print every row as well.
 
 ## How long it takes
 

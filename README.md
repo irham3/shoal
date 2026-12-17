@@ -23,14 +23,18 @@ cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter 
 cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1
 ```
 
-The first command exits 1 and prints FAIL rows like this one, each with a command that replays it:
+The first command exits 1. It groups what broke by root cause, with one command that replays each:
 
 ```
-FAIL  rebase_up  same_token_swap  I1  step 1: swap 100 Subject->Subject: held minus recorded went from [0, 0] to [1000000000, 0]
-      repro: cargo run -p shoal-cli -- run --sequence same_token_swap --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --class rebase_up
+FAIL         same_token_swap I1 (same-token swap), 9 token classes
+             classes: rebase_up, rebase_down, balance_liar, freezable, seizable, decimals_0, decimals_18, sac_revoke, sac_clawback
+             step 1: swap 100 Subject->Subject: held minus recorded went from [0, 0] to [1000000000, 0]
+             repro: cargo run -p shoal-cli -- run --sequence same_token_swap --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --class rebase_up
+...
+288 checks: 269 PASS, 9 FAIL rows in 1 root cause, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
 ```
 
-The second exits 0 with no FAIL rows. More:
+The second exits 0 with no FAIL rows. Add `--verbose` to list every row. More:
 
 ```
 cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair
@@ -91,12 +95,12 @@ Each check ends as PASS, FAIL, NOTE or KNOWN-DESIGN. KNOWN-DESIGN means the inva
 
 ## Results
 
-| Target | FAIL | KNOWN-DESIGN | PASS |
+| Target | FAIL root causes (rows) | KNOWN-DESIGN root causes (rows) | PASS |
 |---|---|---|---|
-| Comet `ef4cbfad`, exploited | **9**, all I1 on `same_token_swap` | 10 | 269 |
-| Comet `d2fa3a4b`, fixed | 0 | 8 | 280 |
-| Soroswap pair `2adfed2` | 0 | 15 | 273 |
-| `fixtures/naive-pool`, broken on purpose | **19** | 0 | 269 |
+| Comet `ef4cbfad`, exploited | **1** (9): I1 on `same_token_swap`, 9 token classes | 5 (10) | 269 |
+| Comet `d2fa3a4b`, fixed | 0 | 5 (8) | 280 |
+| Soroswap pair `2adfed2` | 0 | 5 (15) | 273 |
+| `fixtures/naive-pool`, broken on purpose | **9** (19) | 0 | 269 |
 
 Each row comes from one command. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
 
