@@ -23,12 +23,6 @@ inputs:
     description: Directory for the Markdown and JSON reports.
     required: false
     default: shoal-report
-  fail-on-findings:
-    description: >-
-      Fail the step when shoal finds a FAIL. GitHub drops a composite action's
-      outputs when it fails, so set this to false to read the outputs and decide yourself.
-    required: false
-    default: "true"
 
 outputs:
   fail-root-causes:
@@ -88,8 +82,8 @@ runs:
         mkdir -p "$REPORT_DIR"
         args=(matrix --adapter "$ADAPTER" --md "$REPORT_DIR/report.md" --json "$REPORT_DIR/report.json")
         [[ -n "$TARGET" ]] && args+=(--target "$TARGET")
-        shoal "${args[@]}"
-        code=$?
+        code=0
+        shoal "${args[@]}" || code=$?
         if [[ -f "$REPORT_DIR/report.md" ]]; then
           cat "$REPORT_DIR/report.md" >> "$GITHUB_STEP_SUMMARY"
         fi
@@ -102,7 +96,6 @@ runs:
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
 
     - name: Fail on findings
-      if: inputs.fail-on-findings == 'true'
       shell: bash
       env:
         CODE: ${{ steps.run.outputs.exit-code }}

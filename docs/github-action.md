@@ -31,7 +31,6 @@ jobs:
 | `target` | for real pools | | Path to the compiled pool wasm |
 | `version` | no | empty | A release tag such as `v0.1.0` to download a prebuilt binary (Linux x64, macOS arm64). Empty builds shoal from the action's own source, which takes a few minutes the first time. |
 | `report-dir` | no | `shoal-report` | Where `report.md` and `report.json` are written |
-| `fail-on-findings` | no | `true` | Fail the step on any FAIL. GitHub drops a composite action's outputs when it fails, so set `false` if a later step needs the outputs. |
 
 ## Outputs
 
@@ -41,7 +40,7 @@ jobs:
 | `report-json` | Path to the JSON report |
 | `exit-code` | 0 with no FAIL, 1 with at least one FAIL, 2 on a usage error |
 
-Outputs are set only when the step succeeds, so read them with `fail-on-findings: false`. Upload the reports with `actions/upload-artifact` if you want to keep them.
+Outputs are set even when the step fails, so a later step with `if: always()` can read them. Upload the reports with `actions/upload-artifact` if you want to keep them.
 
 ## Security
 

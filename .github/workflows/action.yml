@@ -33,19 +33,11 @@ jobs:
           adapter: naive-pool
           report-dir: report-naive
 
-      - name: Naive pool, outputs only
-        id: naive-outputs
-        uses: ./
-        with:
-          adapter: naive-pool
-          report-dir: report-naive-outputs
-          fail-on-findings: "false"
-
       - name: Check the naive pool failed with root causes
         env:
           OUTCOME: ${{ steps.naive.outcome }}
-          CODE: ${{ steps.naive-outputs.outputs.exit-code }}
-          CAUSES: ${{ steps.naive-outputs.outputs.fail-root-causes }}
+          CODE: ${{ steps.naive.outputs.exit-code }}
+          CAUSES: ${{ steps.naive.outputs.fail-root-causes }}
         run: |
           echo "outcome=$OUTCOME exit-code=$CODE fail-root-causes=$CAUSES"
           [[ "$OUTCOME" == failure && "$CODE" == 1 && "$CAUSES" -gt 0 ]]
