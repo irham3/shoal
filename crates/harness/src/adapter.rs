@@ -2,7 +2,9 @@
 
 use soroban_sdk::{Address, Env};
 
-use crate::{asset::Asset, comet::BalancerV1, naive::NaivePool, univ2::UniV2Pair};
+use crate::{
+    asset::Asset, comet::BalancerV1, layout::equal_weights, naive::NaivePool, univ2::UniV2Pair,
+};
 
 /// How a pool knows its reserves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -79,18 +81,25 @@ impl AdapterKind {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
     }
 
-    /// Deploys `wasm` and seeds it from `lp` with `amounts` of each token.
-    /// `lp` must already hold the tokens.
+    /// Deploys `wasm` with `tokens` at relative `weights` and seeds it from
+    /// `lp` with `amounts` of each token. `lp` must already hold the tokens.
+    /// Only Balancer v1 pools take weights; the others need them equal.
     pub fn setup(
         self,
         env: &Env,
         wasm: &[u8],
         tokens: Vec<Asset>,
+        weights: &[i128],
         lp: &Address,
         amounts: &[i128],
     ) -> Result<Box<dyn PoolAdapter>, CallError> {
+        if self != AdapterKind::BalancerV1 && !equal_weights(weights) {
+            return Err(format!("{} pools have no token weights", self.name()));
+        }
         Ok(match self {
-            AdapterKind::BalancerV1 => Box::new(BalancerV1::setup(env, wasm, tokens, lp, amounts)?),
+            AdapterKind::BalancerV1 => {
+                Box::new(BalancerV1::setup(env, wasm, tokens, weights, lp, amounts)?)
+            }
             AdapterKind::UniV2Pair => Box::new(UniV2Pair::setup(env, wasm, tokens, lp, amounts)?),
             AdapterKind::NaivePool => Box::new(NaivePool::setup(env, wasm, tokens, lp, amounts)?),
         })

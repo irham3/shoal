@@ -12,6 +12,7 @@ use shoal_harness::{
     adapter::AdapterKind,
     asset::Subject,
     known_design,
+    layout::Layout,
     report::{self, Row, Status},
     scenario::{fixed_sequences, fuzz_sequence, run, Outcome, Placement, Sequence, Verdict},
 };
@@ -127,9 +128,15 @@ fn run_all(t: &Target, subjects: &[Subject], sequences: &[Sequence]) -> Vec<Outc
     subjects
         .iter()
         .flat_map(|&subject| {
-            sequences
-                .iter()
-                .filter_map(move |seq| run(t.kind, &t.wasm, Placement::PAIR, subject, seq))
+            sequences.iter().filter_map(move |seq| {
+                run(
+                    t.kind,
+                    &t.wasm,
+                    Placement::for_layout(Layout::Even2),
+                    subject,
+                    seq,
+                )
+            })
         })
         .collect()
 }
@@ -166,7 +173,13 @@ fn run_one(args: &Args) -> Result<ExitCode, String> {
                 known.join(", ")
             )
         })?;
-    let Some(outcome) = run(t.kind, &t.wasm, Placement::PAIR, subject, &sequence) else {
+    let Some(outcome) = run(
+        t.kind,
+        &t.wasm,
+        Placement::for_layout(Layout::Even2),
+        subject,
+        &sequence,
+    ) else {
         return Err(format!(
             "sequence {name} needs an issuer power that {class} does not have"
         ));

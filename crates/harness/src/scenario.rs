@@ -7,6 +7,7 @@ use crate::{
     adapter::{Accounting, AdapterKind, PoolAdapter},
     asset::{Asset, Subject},
     invariant::{books_broken, k_decreased, value_in_token0, Invariant},
+    layout::Layout,
     rng::XorShift,
 };
 
@@ -312,22 +313,35 @@ pub struct Outcome {
     pub trace: Vec<String>,
 }
 
-/// Pool tokens a run sets up. The subject takes slot `subject` and `Side::Other`
-/// is slot `other`; every other slot holds a plain SAC token. Adapters may
-/// reorder tokens, so slots name the setup order, not the pool's.
+/// Pool tokens a run sets up. The pool has the tokens and weights of
+/// `layout`; the subject takes slot `subject` and `Side::Other` is slot
+/// `other`; every other slot holds a plain SAC token. Adapters may reorder
+/// tokens, so slots name the setup order, not the pool's.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Placement {
-    pub tokens: usize,
+    pub layout: Layout,
     pub subject: usize,
     pub other: usize,
 }
 
 impl Placement {
-    pub const PAIR: Placement = Placement {
-        tokens: 2,
-        subject: 0,
-        other: 1,
-    };
+    /// 50/50 keeps the subject first, against the second token. Other layouts
+    /// put the subject last, against token 0: in 80/20 it is the light
+    /// token, and in 3x33 token 1 is a bystander whose books must not move.
+    pub fn for_layout(layout: Layout) -> Placement {
+        match layout {
+            Layout::Even2 => Placement {
+                layout,
+                subject: 0,
+                other: 1,
+            },
+            _ => Placement {
+                layout,
+                subject: layout.tokens() - 1,
+                other: 0,
+            },
+        }
+    }
 }
 
 /// A pool seeded with one subject token and the actors around it.
@@ -349,7 +363,7 @@ impl World {
         let env = Env::default();
         env.mock_all_auths();
         env.cost_estimate().budget().reset_unlimited();
-        let tokens: Vec<Asset> = (0..placement.tokens)
+        let tokens: Vec<Asset> = (0..placement.layout.tokens())
             .map(|slot| {
                 if slot == placement.subject {
                     Asset::for_subject(&env, subject)
@@ -368,7 +382,8 @@ impl World {
         let amounts: Vec<i128> = tokens.iter().map(|t| SEED_UNITS * t.unit(&env)).collect();
         let subject_address = tokens[placement.subject].address.clone();
         let other_address = tokens[placement.other].address.clone();
-        let pool = kind.setup(&env, wasm, tokens, &lp, &amounts)?;
+        let weights = placement.layout.weights();
+        let pool = kind.setup(&env, wasm, tokens, weights, &lp, &amounts)?;
         let position = |address: &Address| {
             pool.tokens()
                 .iter()
