@@ -9,6 +9,7 @@ pub mod asset;
 pub mod comet;
 pub mod invariant;
 pub mod known_design;
+pub mod layout;
 pub mod naive;
 pub mod report;
 pub mod rng;

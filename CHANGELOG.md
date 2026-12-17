@@ -4,6 +4,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- `--layout` on `matrix`, `run` and `fuzz`: 50/50, 80/20 or three tokens at equal weight. Comet runs in all three; Soroswap and the naive pool refuse unequal layouts with a usage error.
+- I2 compares the weighted product of the reserves and I3 prices tokens at the weighted spot price. Equal weights give the old results.
+- Reports group rows by root cause, with per-row detail behind `--verbose`.
+- A composite GitHub Action (`action.yml`) and a project site.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

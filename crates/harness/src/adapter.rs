@@ -2,7 +2,9 @@
 
 use soroban_sdk::{Address, Env};
 
-use crate::{asset::Asset, comet::BalancerV1, naive::NaivePool, univ2::UniV2Pair};
+use crate::{
+    asset::Asset, comet::BalancerV1, layout::equal_weights, naive::NaivePool, univ2::UniV2Pair,
+};
 
 /// How a pool knows its reserves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -16,12 +18,12 @@ pub enum Accounting {
 /// Why a pool call did not go through. The text is for reports only.
 pub type CallError = std::string::String;
 
-/// A two-token pool the harness can drive. Index 0 and 1 refer to the
-/// `tokens()` order.
+/// A pool of two or more tokens the harness can drive. Token indexes refer
+/// to the `tokens()` order, and every per-token slice has one entry per token.
 pub trait PoolAdapter {
     fn accounting(&self) -> Accounting;
     fn address(&self) -> &Address;
-    fn tokens(&self) -> &[Asset; 2];
+    fn tokens(&self) -> &[Asset];
 
     /// Sells `amount` of token `token_in` for token `token_out`. Both may be
     /// the same index. Returns the amount the pool says it paid out.
@@ -34,13 +36,13 @@ pub trait PoolAdapter {
     ) -> Result<i128, CallError>;
 
     /// Adds liquidity worth up to `amounts` of each token.
-    fn deposit(&self, user: &Address, amounts: [i128; 2]) -> Result<(), CallError>;
+    fn deposit(&self, user: &Address, amounts: &[i128]) -> Result<(), CallError>;
 
     /// Removes `share_bps` basis points of `user`'s liquidity.
     fn withdraw(&self, user: &Address, share_bps: i128) -> Result<(), CallError>;
 
     /// Reserves as the pool has recorded them.
-    fn books(&self) -> [i128; 2];
+    fn books(&self) -> Vec<i128>;
 
     /// Permissionless resync of books to balances (`gulp`, `sync`), if any.
     fn resync(&self) -> Result<(), CallError>;
@@ -79,22 +81,47 @@ impl AdapterKind {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
     }
 
-    /// Deploys `wasm` and seeds it from `lp` with `amounts` of each token.
-    /// `lp` must already hold the tokens.
+    /// Whether this kind of pool can be set up with these relative weights,
+    /// one per token.
+    pub fn check_weights(self, weights: &[i128]) -> Result<(), CallError> {
+        if self == AdapterKind::BalancerV1 || (weights.len() == 2 && equal_weights(weights)) {
+            Ok(())
+        } else {
+            Err(format!(
+                "{} pools take two tokens at equal weight",
+                self.name()
+            ))
+        }
+    }
+
+    /// Deploys `wasm` with `tokens` at relative `weights` and seeds it from
+    /// `lp` with `amounts` of each token. `lp` must already hold the tokens.
+    /// Only Balancer v1 pools take weights; the others need them equal.
     pub fn setup(
         self,
         env: &Env,
         wasm: &[u8],
-        tokens: [Asset; 2],
+        tokens: Vec<Asset>,
+        weights: &[i128],
         lp: &Address,
-        amounts: [i128; 2],
+        amounts: &[i128],
     ) -> Result<Box<dyn PoolAdapter>, CallError> {
+        self.check_weights(weights)?;
         Ok(match self {
-            AdapterKind::BalancerV1 => Box::new(BalancerV1::setup(env, wasm, tokens, lp, amounts)?),
+            AdapterKind::BalancerV1 => {
+                Box::new(BalancerV1::setup(env, wasm, tokens, weights, lp, amounts)?)
+            }
             AdapterKind::UniV2Pair => Box::new(UniV2Pair::setup(env, wasm, tokens, lp, amounts)?),
             AdapterKind::NaivePool => Box::new(NaivePool::setup(env, wasm, tokens, lp, amounts)?),
         })
     }
+}
+
+/// Splits the tokens of a pool that only takes two, or explains why not.
+pub fn two_of<T>(kind: AdapterKind, items: Vec<T>) -> Result<[T; 2], CallError> {
+    let found = items.len();
+    <[T; 2]>::try_from(items)
+        .map_err(|_| format!("{} pools take exactly two tokens, got {found}", kind.name()))
 }
 
 /// Formats a failed contract call for a report.
