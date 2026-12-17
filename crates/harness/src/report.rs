@@ -34,6 +34,8 @@ pub struct Row {
     pub sequence: String,
     pub invariant: &'static str,
     pub status: Status,
+    /// What triggered the finding, such as `same-token swap`.
+    pub cause: &'static str,
     pub detail: String,
     /// For KNOWN-DESIGN rows: why, and where it is documented.
     pub reason: String,
@@ -89,6 +91,7 @@ pub fn rows(
                 sequence: outcome.sequence.clone(),
                 invariant: code,
                 status,
+                cause: check.cause,
                 detail: check.detail.clone(),
                 reason: entry.map(|e| e.reason.clone()).unwrap_or_default(),
                 source: entry.map(|e| e.source.clone()).unwrap_or_default(),
@@ -103,35 +106,185 @@ pub fn count(rows: &[Row], status: Status) -> usize {
     rows.iter().filter(|r| r.status == status).count()
 }
 
-fn summary(rows: &[Row]) -> String {
+/// Non-PASS rows that share one root cause. FAIL and NOTE rows share one
+/// when they have the same sequence (all fuzz runs count as one), invariant
+/// and triggering action; KNOWN-DESIGN rows when they match the same
+/// documented reason for the same invariant. A bug that shows up with every
+/// token class is one group, not one row per class.
+#[derive(Clone, Debug)]
+pub struct Group<'a> {
+    /// Distinct sequences (`fuzz` for all fuzz runs), in first-seen order.
+    pub sequences: Vec<String>,
+    pub invariant: &'static str,
+    pub status: Status,
+    pub cause: &'static str,
+    /// Distinct token classes, in the order they first appear.
+    pub classes: Vec<&'static str>,
+    /// Every row in the group, in input order.
+    pub rows: Vec<&'a Row>,
+}
+
+impl Group<'_> {
+    /// The first row stands for the group: its detail and its repro.
+    pub fn first(&self) -> &Row {
+        self.rows[0]
+    }
+
+    fn title(&self) -> String {
+        let classes = self.classes.len();
+        let classes = format!(
+            "{classes} token class{}",
+            if classes == 1 { "" } else { "es" }
+        );
+        if self.status == Status::KnownDesign {
+            format!(
+                "{} {}, {classes}, {}",
+                self.classes.join(", "),
+                self.invariant,
+                plural(self.sequences.len(), "sequence")
+            )
+        } else {
+            format!(
+                "{} {} ({}), {classes}",
+                self.sequences.join(", "),
+                self.invariant,
+                self.cause
+            )
+        }
+    }
+
+    fn same_cause(&self, row: &Row) -> bool {
+        if self.status != row.status || self.invariant != row.invariant {
+            return false;
+        }
+        match row.status {
+            Status::KnownDesign => self.first().reason == row.reason,
+            _ => self.sequences[0] == family(&row.sequence) && self.cause == row.cause,
+        }
+    }
+}
+
+fn family(sequence: &str) -> &str {
+    if parse_fuzz_name(sequence).is_some() {
+        "fuzz"
+    } else {
+        sequence
+    }
+}
+
+/// Groups non-PASS rows, FAIL first, then NOTE, then KNOWN-DESIGN; within a
+/// result, in the order the groups first appear.
+pub fn groups(rows: &[Row]) -> Vec<Group<'_>> {
+    let mut groups: Vec<Group> = Vec::new();
+    for row in rows.iter().filter(|r| r.status != Status::Pass) {
+        let fam = family(&row.sequence);
+        match groups.iter_mut().find(|g| g.same_cause(row)) {
+            Some(group) => {
+                if !group.classes.contains(&row.subject) {
+                    group.classes.push(row.subject);
+                }
+                if !group.sequences.iter().any(|s| s == fam) {
+                    group.sequences.push(fam.to_string());
+                }
+                group.rows.push(row);
+            }
+            None => groups.push(Group {
+                sequences: vec![fam.to_string()],
+                invariant: row.invariant,
+                status: row.status,
+                cause: row.cause,
+                classes: vec![row.subject],
+                rows: vec![row],
+            }),
+        }
+    }
+    groups.sort_by_key(|g| match g.status {
+        Status::Fail => 0,
+        Status::Note => 1,
+        Status::KnownDesign => 2,
+        Status::Pass => 3,
+    });
+    groups
+}
+
+fn group_count(groups: &[Group], status: Status) -> usize {
+    groups.iter().filter(|g| g.status == status).count()
+}
+
+fn plural(n: usize, word: &str) -> String {
+    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
+}
+
+/// For example `288 checks: 269 PASS, 9 FAIL rows in 1 root cause, ...`.
+pub fn summary(rows: &[Row]) -> String {
+    let groups = groups(rows);
+    let part = |status: Status| {
+        let n = count(rows, status);
+        if n == 0 {
+            format!("0 {}", status.label())
+        } else {
+            format!(
+                "{n} {} rows in {}",
+                status.label(),
+                plural(group_count(&groups, status), "root cause")
+            )
+        }
+    };
     format!(
-        "{} checks: {} PASS, {} FAIL, {} KNOWN-DESIGN, {} NOTE",
+        "{} checks: {} PASS, {}, {}, {}",
         rows.len(),
         count(rows, Status::Pass),
-        count(rows, Status::Fail),
-        count(rows, Status::KnownDesign),
-        count(rows, Status::Note),
+        part(Status::Fail),
+        part(Status::KnownDesign),
+        part(Status::Note),
     )
 }
 
-/// Terminal output: one line per non-PASS row, then the summary.
-pub fn text(rows: &[Row]) -> String {
+/// Explanation shown for a row: the documented reason for KNOWN-DESIGN,
+/// otherwise what the harness saw.
+fn explain(row: &Row) -> &str {
+    if row.status == Status::KnownDesign {
+        &row.reason
+    } else {
+        &row.detail
+    }
+}
+
+/// Terminal output. By default one block per root cause; with `verbose`,
+/// one line per non-PASS row as well.
+pub fn text(rows: &[Row], verbose: bool) -> String {
     let mut out = String::new();
-    for r in rows.iter().filter(|r| r.status != Status::Pass) {
-        out.push_str(&format!(
-            "{:<12} {:<24} {:<18} {:<5} {}\n",
-            r.status.label(),
-            r.subject,
-            r.sequence,
-            r.invariant,
-            if r.status == Status::KnownDesign {
-                &r.reason
-            } else {
-                &r.detail
+    for group in groups(rows) {
+        let first = group.first();
+        out.push_str(&format!("{:<12} {}\n", group.status.label(), group.title()));
+        if group.status == Status::KnownDesign {
+            out.push_str(&format!(
+                "{:13}sequences: {}\n",
+                "",
+                group.sequences.join(", ")
+            ));
+        } else {
+            out.push_str(&format!("{:13}classes: {}\n", "", group.classes.join(", ")));
+        }
+        out.push_str(&format!("{:13}{}\n", "", explain(first)));
+        if group.status == Status::Fail {
+            out.push_str(&format!("{:13}repro: {}\n", "", first.repro));
+        }
+    }
+    if verbose {
+        out.push_str("\nall non-PASS rows:\n");
+        for r in rows.iter().filter(|r| r.status != Status::Pass) {
+            out.push_str(&format!(
+                "{:<12} {:<24} {:<18} {:<5} {}\n",
+                r.status.label(),
+                r.subject,
+                r.sequence,
+                r.invariant,
+                explain(r)
+            ));
+            if r.status == Status::Fail {
+                out.push_str(&format!("{:>13}repro: {}\n", "", r.repro));
             }
-        ));
-        if r.status == Status::Fail {
-            out.push_str(&format!("{:>13}repro: {}\n", "", r.repro));
         }
     }
     out.push_str(&summary(rows));
@@ -143,7 +296,8 @@ fn md_cell(text: &str) -> String {
     text.replace('|', "\\|").replace('\n', " ")
 }
 
-/// Markdown: the summary, then a table of every non-PASS row.
+/// Markdown: the summary, a table of root causes, and every non-PASS row in
+/// a collapsed section.
 pub fn markdown(rows: &[Row]) -> String {
     let mut out = String::new();
     if let Some(first) = rows.first() {
@@ -158,24 +312,44 @@ pub fn markdown(rows: &[Row]) -> String {
         ));
     }
     out.push_str(&summary(rows));
-    out.push_str("\n\n| target | class | sequence | invariant | result | detail | repro |\n|---|---|---|---|---|---|---|\n");
-    for r in rows.iter().filter(|r| r.status != Status::Pass) {
-        let detail = if r.status == Status::KnownDesign {
-            format!("{} ([source]({}))", r.reason, r.source)
+    out.push_str("\n\n## Root causes\n\n| result | sequences | invariant | cause | classes | rows | detail | repro |\n|---|---|---|---|---|---|---|---|\n");
+    for group in groups(rows) {
+        let first = group.first();
+        let detail = if group.status == Status::KnownDesign {
+            format!("{} ([source]({}))", first.reason, first.source)
         } else {
-            r.detail.clone()
+            first.detail.clone()
+        };
+        let repro = if group.status == Status::Fail {
+            format!("`{}`", md_cell(&first.repro))
+        } else {
+            String::new()
         };
         out.push_str(&format!(
-            "| {} | {} | {} | {} | {} | {} | `{}` |\n",
-            md_cell(&r.target),
+            "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
+            group.status.label(),
+            md_cell(&group.sequences.join(", ")),
+            group.invariant,
+            group.cause,
+            group.classes.join(", "),
+            group.rows.len(),
+            md_cell(&detail),
+            repro,
+        ));
+    }
+    out.push_str("\n<details>\n<summary>Every non-PASS row</summary>\n\n| class | sequence | invariant | result | detail | repro |\n|---|---|---|---|---|---|\n");
+    for r in rows.iter().filter(|r| r.status != Status::Pass) {
+        out.push_str(&format!(
+            "| {} | {} | {} | {} | {} | `{}` |\n",
             r.subject,
             md_cell(&r.sequence),
             r.invariant,
             r.status.label(),
-            md_cell(&detail),
+            md_cell(explain(r)),
             md_cell(&r.repro),
         ));
     }
+    out.push_str("\n</details>\n");
     out
 }
 
@@ -194,9 +368,51 @@ fn json_str(text: &str) -> String {
     out
 }
 
-/// JSON: an array of every row, PASS included.
+fn json_object(fields: &[(&str, String)]) -> String {
+    let body: Vec<String> = fields
+        .iter()
+        .map(|(k, v)| format!("\"{k}\": {v}"))
+        .collect();
+    format!("{{{}}}", body.join(", "))
+}
+
+/// JSON: `summary` counts, `groups` (one per root cause) and `rows` (every
+/// row, PASS included).
 pub fn json(rows: &[Row]) -> String {
-    let items: Vec<String> = rows
+    let groups = groups(rows);
+    let summary = json_object(&[
+        ("checks", rows.len().to_string()),
+        ("pass", count(rows, Status::Pass).to_string()),
+        ("fail", count(rows, Status::Fail).to_string()),
+        ("known_design", count(rows, Status::KnownDesign).to_string()),
+        ("note", count(rows, Status::Note).to_string()),
+        (
+            "fail_root_causes",
+            group_count(&groups, Status::Fail).to_string(),
+        ),
+    ]);
+    let group_items: Vec<String> = groups
+        .iter()
+        .map(|g| {
+            let classes: Vec<String> = g.classes.iter().map(|c| json_str(c)).collect();
+            let sequences: Vec<String> = g.sequences.iter().map(|s| json_str(s)).collect();
+            let first = g.first();
+            let fields = [
+                ("result", json_str(g.status.label())),
+                ("sequences", format!("[{}]", sequences.join(", "))),
+                ("invariant", json_str(g.invariant)),
+                ("cause", json_str(g.cause)),
+                ("classes", format!("[{}]", classes.join(", "))),
+                ("rows", g.rows.len().to_string()),
+                ("detail", json_str(&first.detail)),
+                ("reason", json_str(&first.reason)),
+                ("source", json_str(&first.source)),
+                ("repro", json_str(&first.repro)),
+            ];
+            format!("    {}", json_object(&fields))
+        })
+        .collect();
+    let row_items: Vec<String> = rows
         .iter()
         .map(|r| {
             let fields = [
@@ -206,19 +422,20 @@ pub fn json(rows: &[Row]) -> String {
                 ("sequence", json_str(&r.sequence)),
                 ("invariant", json_str(r.invariant)),
                 ("result", json_str(r.status.label())),
+                ("cause", json_str(r.cause)),
                 ("detail", json_str(&r.detail)),
                 ("reason", json_str(&r.reason)),
                 ("source", json_str(&r.source)),
                 ("repro", json_str(&r.repro)),
             ];
-            let body: Vec<String> = fields
-                .iter()
-                .map(|(k, v)| format!("\"{k}\": {v}"))
-                .collect();
-            format!("  {{{}}}", body.join(", "))
+            format!("    {}", json_object(&fields))
         })
         .collect();
-    format!("[\n{}\n]\n", items.join(",\n"))
+    format!(
+        "{{\n  \"summary\": {summary},\n  \"groups\": [\n{}\n  ],\n  \"rows\": [\n{}\n  ]\n}}\n",
+        group_items.join(",\n"),
+        row_items.join(",\n")
+    )
 }
 
 #[cfg(test)]
@@ -228,6 +445,42 @@ mod tests {
     #[test]
     fn json_escapes_quotes_and_control_characters() {
         assert_eq!(json_str("a\"b\\c\nd\u{1}"), "\"a\\\"b\\\\c\\nd\\u0001\"");
+    }
+
+    fn row(subject: &'static str, sequence: &str, invariant: &'static str) -> Row {
+        Row {
+            target: String::new(),
+            adapter: "naive-pool",
+            subject,
+            sequence: sequence.into(),
+            invariant,
+            status: Status::Fail,
+            cause: "same-token swap",
+            detail: String::new(),
+            reason: String::new(),
+            source: String::new(),
+            repro: format!("repro {subject}"),
+        }
+    }
+
+    #[test]
+    fn one_bug_across_classes_and_fuzz_runs_is_one_group() {
+        let rows = [
+            row("fee_on_transfer", "same_token_swap", "I1"),
+            row("rebase_up", "same_token_swap", "I1"),
+            row("rebase_up", "same_token_swap", "I2"),
+            row("seizable", "fuzz:seed=1:steps=40", "I1"),
+            row("seizable", "fuzz:seed=2:steps=40", "I1"),
+        ];
+        let groups = groups(&rows);
+        assert_eq!(groups.len(), 3);
+        assert_eq!(groups[0].classes, ["fee_on_transfer", "rebase_up"]);
+        assert_eq!(groups[0].first().repro, "repro fee_on_transfer");
+        assert_eq!(groups[1].invariant, "I2");
+        assert_eq!(
+            (groups[2].sequences[0].as_str(), groups[2].rows.len()),
+            ("fuzz", 2)
+        );
     }
 
     #[test]
