@@ -74,6 +74,23 @@ impl Action {
         }
     }
 
+    /// The kind of pool action, without amounts. Reports group findings by
+    /// it, so one bug repeated across token classes reads as one cause.
+    pub fn cause(self) -> &'static str {
+        match self {
+            Action::Swap { from, to, .. } if from == to => "same-token swap",
+            Action::Swap { .. } => "swap",
+            Action::Deposit { .. } => "deposit",
+            Action::Withdraw { .. } => "withdraw",
+            Action::Donate { .. } => "donation",
+            Action::Skim => "skim",
+            Action::Resync => "resync",
+            Action::Grow { .. } => "issuer rebase up",
+            Action::Shrink { .. } => "issuer rebase down",
+            Action::BlockTrader { .. } => "issuer block",
+        }
+    }
+
     fn is_pool_action(self) -> bool {
         matches!(
             self,
@@ -280,6 +297,9 @@ pub enum Verdict {
 pub struct Check {
     pub invariant: Invariant,
     pub verdict: Verdict,
+    /// What triggered the finding, such as `same-token swap` or
+    /// `end of sequence`. Empty for PASS.
+    pub cause: &'static str,
     pub detail: String,
 }
 
@@ -441,7 +461,13 @@ struct Recorder {
 }
 
 impl Recorder {
-    fn record(&mut self, invariant: Invariant, verdict: Verdict, detail: String) {
+    fn record(
+        &mut self,
+        invariant: Invariant,
+        verdict: Verdict,
+        cause: &'static str,
+        detail: String,
+    ) {
         if verdict == Verdict::Pass {
             return;
         }
@@ -452,12 +478,14 @@ impl Recorder {
                 self.checks[i] = Check {
                     invariant,
                     verdict,
+                    cause,
                     detail,
                 }
             }
             None => self.checks.push(Check {
                 invariant,
                 verdict,
+                cause,
                 detail,
             }),
         }
@@ -469,6 +497,7 @@ impl Recorder {
                 self.checks.push(Check {
                     invariant,
                     verdict: Verdict::Pass,
+                    cause: "",
                     detail: String::new(),
                 });
             }
@@ -499,6 +528,7 @@ pub fn run(
             outcome.checks.push(Check {
                 invariant: Invariant::Setup,
                 verdict: Verdict::Note,
+                cause: "pool setup",
                 detail: format!("pool setup failed with this token: {err}"),
             });
             return Some(outcome);
@@ -543,6 +573,7 @@ pub fn run(
             rec.record(
                 Invariant::Books,
                 Verdict::Fail,
+                action.cause(),
                 format!("{label}: held minus recorded went from {gap_before:?} to {gap_after:?}"),
             );
         }
@@ -562,6 +593,7 @@ pub fn run(
                 rec.record(
                     Invariant::K,
                     Verdict::Fail,
+                    action.cause(),
                     format!(
                         "{label}: reserves {books_before:?} settled at {settled:?} on what the pool received"
                     ),
@@ -577,6 +609,7 @@ pub fn run(
         rec.record(
             Invariant::Value,
             Verdict::Fail,
+            "end of sequence",
             format!(
                 "trader ended up {value} base units of token 0 ahead (balance change {delta:?})"
             ),
@@ -589,11 +622,13 @@ pub fn run(
             Ok(()) => rec.record(
                 Invariant::Liveness,
                 Verdict::Note,
+                "liveness probe",
                 format!("pool blocked until resync ({})", short(&first)),
             ),
             Err(after) => rec.record(
                 Invariant::Liveness,
                 Verdict::Fail,
+                "liveness probe",
                 format!("pool still blocked after resync ({})", short(&after)),
             ),
         }

@@ -2,13 +2,17 @@
 
 use std::collections::BTreeMap;
 
+/// Options that take no value.
+const FLAGS: &[&str] = &["verbose"];
+
 pub struct Args {
     pub command: Vec<String>,
     options: BTreeMap<String, String>,
 }
 
 impl Args {
-    /// Leading words are the command; the rest must be `--key value` pairs.
+    /// Leading words are the command; the rest must be `--key value` pairs
+    /// or one of the `FLAGS`.
     pub fn parse(raw: impl IntoIterator<Item = String>) -> Result<Args, String> {
         let mut command = Vec::new();
         let mut options = BTreeMap::new();
@@ -16,9 +20,12 @@ impl Args {
         while let Some(word) = iter.next() {
             match word.strip_prefix("--") {
                 Some(key) => {
-                    let value = iter
-                        .next()
-                        .ok_or_else(|| format!("--{key} needs a value"))?;
+                    let value = if FLAGS.contains(&key) {
+                        String::new()
+                    } else {
+                        iter.next()
+                            .ok_or_else(|| format!("--{key} needs a value"))?
+                    };
                     if options.insert(key.to_string(), value).is_some() {
                         return Err(format!("--{key} given twice"));
                     }
@@ -32,6 +39,10 @@ impl Args {
 
     pub fn get(&self, key: &str) -> Option<&str> {
         self.options.get(key).map(String::as_str)
+    }
+
+    pub fn flag(&self, key: &str) -> bool {
+        self.options.contains_key(key)
     }
 
     pub fn require(&self, key: &str) -> Result<&str, String> {
@@ -70,6 +81,9 @@ mod tests {
         assert_eq!(args.command, ["zoo", "mint"]);
         assert_eq!(args.get("class"), Some("plain"));
         assert_eq!(args.number("amount", 0u32), Ok(5));
+        let args = parse(&["matrix", "--verbose", "--adapter", "x"]).unwrap();
+        assert!(args.flag("verbose"));
+        assert_eq!(args.get("adapter"), Some("x"));
     }
 
     #[test]
