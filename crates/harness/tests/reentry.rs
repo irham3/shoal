@@ -65,8 +65,14 @@ fn reentrant_token_cannot_call_back_into_the_pool() {
     other.mint(&env, &lp, 1_000_000_000);
 
     let token = Asset::wrap(callback.clone());
-    let pool = NaivePool::setup(&env, &[], [token, other], &lp, [100_000_000, 100_000_000])
-        .expect("setup works before the token is armed");
+    let pool = NaivePool::setup(
+        &env,
+        &[],
+        vec![token, other],
+        &lp,
+        &[100_000_000, 100_000_000],
+    )
+    .expect("setup works before the token is armed");
     callback_client.arm(pool.address());
 
     let books = pool.books();

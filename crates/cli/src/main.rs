@@ -13,7 +13,7 @@ use shoal_harness::{
     asset::Subject,
     known_design,
     report::{self, Row, Status},
-    scenario::{fixed_sequences, fuzz_sequence, run, Outcome, Sequence, Verdict},
+    scenario::{fixed_sequences, fuzz_sequence, run, Outcome, Placement, Sequence, Verdict},
 };
 
 const USAGE: &str = "\
@@ -129,7 +129,7 @@ fn run_all(t: &Target, subjects: &[Subject], sequences: &[Sequence]) -> Vec<Outc
         .flat_map(|&subject| {
             sequences
                 .iter()
-                .filter_map(move |seq| run(t.kind, &t.wasm, subject, seq))
+                .filter_map(move |seq| run(t.kind, &t.wasm, Placement::PAIR, subject, seq))
         })
         .collect()
 }
@@ -166,7 +166,7 @@ fn run_one(args: &Args) -> Result<ExitCode, String> {
                 known.join(", ")
             )
         })?;
-    let Some(outcome) = run(t.kind, &t.wasm, subject, &sequence) else {
+    let Some(outcome) = run(t.kind, &t.wasm, Placement::PAIR, subject, &sequence) else {
         return Err(format!(
             "sequence {name} needs an issuer power that {class} does not have"
         ));

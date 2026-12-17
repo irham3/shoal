@@ -7,7 +7,7 @@ use shoal_harness::{
     asset::Subject,
     known_design,
     report::{self, Row, Status},
-    scenario::{fixed_sequences, fuzz_sequence, run},
+    scenario::{fixed_sequences, fuzz_sequence, run, Placement},
 };
 
 fn matrix(kind: AdapterKind, target: &str, wasm: &[u8]) -> Vec<Row> {
@@ -16,7 +16,7 @@ fn matrix(kind: AdapterKind, target: &str, wasm: &[u8]) -> Vec<Row> {
         .flat_map(|subject| {
             fixed_sequences()
                 .into_iter()
-                .filter_map(move |seq| run(kind, wasm, subject, &seq))
+                .filter_map(move |seq| run(kind, wasm, Placement::PAIR, subject, &seq))
         })
         .collect();
     report::rows(target, kind, &outcomes, &known_design::for_adapter(kind))

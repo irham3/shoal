@@ -20,7 +20,7 @@ pub const TRADER_UNITS: i128 = 1_000;
 pub enum Side {
     /// The token under test.
     Subject,
-    /// The plain SAC token on the other side.
+    /// The plain SAC token the subject is swapped against.
     Other,
 }
 
@@ -312,40 +312,76 @@ pub struct Outcome {
     pub trace: Vec<String>,
 }
 
+/// Pool tokens a run sets up. The subject takes slot `subject` and `Side::Other`
+/// is slot `other`; every other slot holds a plain SAC token. Adapters may
+/// reorder tokens, so slots name the setup order, not the pool's.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Placement {
+    pub tokens: usize,
+    pub subject: usize,
+    pub other: usize,
+}
+
+impl Placement {
+    pub const PAIR: Placement = Placement {
+        tokens: 2,
+        subject: 0,
+        other: 1,
+    };
+}
+
 /// A pool seeded with one subject token and the actors around it.
 struct World {
     env: Env,
     pool: Box<dyn PoolAdapter>,
     subject_index: usize,
+    other_index: usize,
     trader: Address,
 }
 
 impl World {
-    fn new(kind: AdapterKind, wasm: &[u8], subject: Subject) -> Result<World, String> {
+    fn new(
+        kind: AdapterKind,
+        wasm: &[u8],
+        placement: Placement,
+        subject: Subject,
+    ) -> Result<World, String> {
         let env = Env::default();
         env.mock_all_auths();
         env.cost_estimate().budget().reset_unlimited();
-        let tested = Asset::for_subject(&env, subject);
-        let other = Asset::plain_sac(&env);
+        let tokens: Vec<Asset> = (0..placement.tokens)
+            .map(|slot| {
+                if slot == placement.subject {
+                    Asset::for_subject(&env, subject)
+                } else {
+                    Asset::plain_sac(&env)
+                }
+            })
+            .collect();
         let lp = Address::generate(&env);
         let trader = Address::generate(&env);
-        for asset in [&tested, &other] {
+        for asset in &tokens {
             let unit = asset.unit(&env);
             asset.mint(&env, &lp, SEED_UNITS * unit);
             asset.mint(&env, &trader, TRADER_UNITS * unit);
         }
-        let amounts = [tested.unit(&env), other.unit(&env)].map(|u| SEED_UNITS * u);
-        let tested_address = tested.address.clone();
-        let pool = kind.setup(&env, wasm, [tested, other], &lp, amounts)?;
-        let subject_index = if pool.tokens()[0].address == tested_address {
-            0
-        } else {
-            1
+        let amounts: Vec<i128> = tokens.iter().map(|t| SEED_UNITS * t.unit(&env)).collect();
+        let subject_address = tokens[placement.subject].address.clone();
+        let other_address = tokens[placement.other].address.clone();
+        let pool = kind.setup(&env, wasm, tokens, &lp, &amounts)?;
+        let position = |address: &Address| {
+            pool.tokens()
+                .iter()
+                .position(|t| &t.address == address)
+                .ok_or_else(|| String::from("the pool does not list a token it was set up with"))
         };
+        let subject_index = position(&subject_address)?;
+        let other_index = position(&other_address)?;
         Ok(World {
             env,
             pool,
             subject_index,
+            other_index,
             trader,
         })
     }
@@ -353,7 +389,7 @@ impl World {
     fn index(&self, side: Side) -> usize {
         match side {
             Side::Subject => self.subject_index,
-            Side::Other => 1 - self.subject_index,
+            Side::Other => self.other_index,
         }
     }
 
@@ -361,19 +397,33 @@ impl World {
         units * self.pool.tokens()[self.index(side)].unit(&self.env)
     }
 
-    fn held(&self, who: &Address) -> [i128; 2] {
-        let tokens = self.pool.tokens();
-        [0, 1].map(|i| tokens[i].held(&self.env, who))
+    fn held(&self, who: &Address) -> Vec<i128> {
+        self.pool
+            .tokens()
+            .iter()
+            .map(|t| t.held(&self.env, who))
+            .collect()
     }
 
-    fn pool_held(&self) -> [i128; 2] {
+    fn pool_held(&self) -> Vec<i128> {
         self.held(self.pool.address())
     }
 
-    fn gap(&self) -> [i128; 2] {
-        let held = self.pool_held();
+    fn gap(&self) -> Vec<i128> {
         let books = self.pool.books();
-        [held[0] - books[0], held[1] - books[1]]
+        self.pool_held()
+            .iter()
+            .zip(books)
+            .map(|(held, book)| held - book)
+            .collect()
+    }
+
+    fn units_each(&self, units: i128) -> Vec<i128> {
+        self.pool
+            .tokens()
+            .iter()
+            .map(|t| t.unit(&self.env) * units)
+            .collect()
     }
 
     fn subject_asset(&self) -> &Asset {
@@ -393,10 +443,7 @@ impl World {
                     self.amount(from, units),
                 )
                 .map(|_| ()),
-            Action::Deposit { units } => self.pool.deposit(
-                trader,
-                [0, 1].map(|i| self.pool.tokens()[i].unit(&self.env) * units),
-            ),
+            Action::Deposit { units } => self.pool.deposit(trader, &self.units_each(units)),
             Action::Withdraw { share_bps } => self.pool.withdraw(trader, share_bps),
             Action::Donate { side, units } => {
                 let asset = &self.pool.tokens()[self.index(side)];
@@ -432,22 +479,24 @@ impl World {
         }
     }
 
-    /// Small swaps both ways, a deposit and a full withdrawal by a fresh
-    /// account. Returns the first step that failed.
+    /// Small swaps both ways between each adjacent pair of tokens, a deposit
+    /// and a full withdrawal by a fresh account. Returns the first step that
+    /// failed.
     fn probe(&self) -> Result<(), String> {
         let prober = Address::generate(&self.env);
         for asset in self.pool.tokens() {
             asset.mint(&self.env, &prober, 100 * asset.unit(&self.env));
         }
         let unit = |i: usize| self.pool.tokens()[i].unit(&self.env);
+        for a in 1..self.pool.tokens().len() {
+            for (from, to) in [(a - 1, a), (a, a - 1)] {
+                self.pool
+                    .swap(&prober, from, to, 10 * unit(from))
+                    .map_err(|e| format!("swap {from}->{to}: {e}"))?;
+            }
+        }
         self.pool
-            .swap(&prober, 0, 1, 10 * unit(0))
-            .map_err(|e| format!("swap 0->1: {e}"))?;
-        self.pool
-            .swap(&prober, 1, 0, 10 * unit(1))
-            .map_err(|e| format!("swap 1->0: {e}"))?;
-        self.pool
-            .deposit(&prober, [10 * unit(0), 10 * unit(1)])
+            .deposit(&prober, &self.units_each(10))
             .map_err(|e| format!("deposit: {e}"))?;
         self.pool
             .withdraw(&prober, 10_000)
@@ -508,11 +557,12 @@ impl Recorder {
 }
 
 /// Runs `sequence` against a fresh pool built from `wasm` with `subject` as
-/// one of its tokens. Returns `None` when the sequence needs an issuer power
-/// the subject does not have.
+/// one of its tokens, placed as `placement` says. Returns `None` when the
+/// sequence needs an issuer power the subject does not have.
 pub fn run(
     kind: AdapterKind,
     wasm: &[u8],
+    placement: Placement,
     subject: Subject,
     sequence: &Sequence,
 ) -> Option<Outcome> {
@@ -522,7 +572,7 @@ pub fn run(
         checks: Vec::new(),
         trace: Vec::new(),
     };
-    let world = match World::new(kind, wasm, subject) {
+    let world = match World::new(kind, wasm, placement, subject) {
         Ok(world) => world,
         Err(err) => {
             outcome.checks.push(Check {
@@ -569,7 +619,7 @@ pub fn run(
             continue;
         }
         let gap_after = world.gap();
-        if books_broken(accounting, gap_before, gap_after) {
+        if books_broken(accounting, &gap_before, &gap_after) {
             rec.record(
                 Invariant::Books,
                 Verdict::Fail,
@@ -583,13 +633,13 @@ pub fn run(
             // are reset from balances by the swap itself, and any surplus
             // above them is anyone's to take by design, so compare reserves.
             let held_after = world.pool_held();
-            let settled = match accounting {
-                Accounting::Internal => {
-                    [0, 1].map(|i| books_before[i] + held_after[i] - held_before[i])
-                }
+            let settled: Vec<i128> = match accounting {
+                Accounting::Internal => (0..books_before.len())
+                    .map(|i| books_before[i] + held_after[i] - held_before[i])
+                    .collect(),
                 Accounting::BalanceBased => world.pool.books(),
             };
-            if k_decreased(books_before, settled) {
+            if k_decreased(&books_before, &settled) {
                 rec.record(
                     Invariant::K,
                     Verdict::Fail,
@@ -603,8 +653,12 @@ pub fn run(
     }
 
     let trader_after = world.held(&world.trader);
-    let delta = [0, 1].map(|i| trader_after[i] - trader_before[i]);
-    let value = value_in_token0(delta, pool_before);
+    let delta: Vec<i128> = trader_after
+        .iter()
+        .zip(&trader_before)
+        .map(|(after, before)| after - before)
+        .collect();
+    let value = value_in_token0(&delta, &pool_before);
     if value > 0 {
         rec.record(
             Invariant::Value,
