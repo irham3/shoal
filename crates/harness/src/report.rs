@@ -3,6 +3,7 @@
 use crate::{
     adapter::AdapterKind,
     known_design::KnownDesign,
+    layout::Layout,
     scenario::{Outcome, Verdict},
 };
 
@@ -43,8 +44,15 @@ pub struct Row {
     pub repro: String,
 }
 
-/// The command that replays one outcome.
-pub fn repro(target: &str, kind: AdapterKind, subject: &str, sequence: &str) -> String {
+/// The command that replays one outcome. `--layout` appears only when it is
+/// not the default.
+pub fn repro(
+    target: &str,
+    kind: AdapterKind,
+    layout: Layout,
+    subject: &str,
+    sequence: &str,
+) -> String {
     let mut cmd = String::from("cargo run -p shoal-cli --");
     match parse_fuzz_name(sequence) {
         Some((seed, steps)) => cmd.push_str(&format!(" fuzz --seed {seed} --steps {steps}")),
@@ -53,7 +61,11 @@ pub fn repro(target: &str, kind: AdapterKind, subject: &str, sequence: &str) -> 
     if !target.is_empty() {
         cmd.push_str(&format!(" --target {target}"));
     }
-    cmd.push_str(&format!(" --adapter {} --class {subject}", kind.name()));
+    cmd.push_str(&format!(" --adapter {}", kind.name()));
+    if layout != Layout::default() {
+        cmd.push_str(&format!(" --layout {}", layout.name()));
+    }
+    cmd.push_str(&format!(" --class {subject}"));
     cmd
 }
 
@@ -67,6 +79,7 @@ pub fn parse_fuzz_name(name: &str) -> Option<(u64, usize)> {
 pub fn rows(
     target: &str,
     kind: AdapterKind,
+    layout: Layout,
     outcomes: &[Outcome],
     known: &[KnownDesign],
 ) -> Vec<Row> {
@@ -95,7 +108,7 @@ pub fn rows(
                 detail: check.detail.clone(),
                 reason: entry.map(|e| e.reason.clone()).unwrap_or_default(),
                 source: entry.map(|e| e.source.clone()).unwrap_or_default(),
-                repro: repro(target, kind, subject, &outcome.sequence),
+                repro: repro(target, kind, layout, subject, &outcome.sequence),
             });
         }
     }
@@ -452,6 +465,21 @@ pub fn json(rows: &[Row]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repro_names_the_layout_unless_default() {
+        let cmd = |layout| {
+            repro(
+                "p.wasm",
+                AdapterKind::BalancerV1,
+                layout,
+                "plain",
+                "donation",
+            )
+        };
+        assert!(!cmd(Layout::Even2).contains("--layout"));
+        assert!(cmd(Layout::Weighted80_20).contains(" --layout 80/20 "));
+    }
 
     #[test]
     fn json_escapes_quotes_and_control_characters() {
