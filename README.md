@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.svg">
+  <img alt="shoal: misbehaving tokens versus your Soroban pool" src="assets/brand/banner.svg" width="100%">
+</picture>
+
 # shoal
 
 Throw nine misbehaving tokens at your Soroban pool and see which invariant breaks, before an attacker does.
