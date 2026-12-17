@@ -1,0 +1,32 @@
+name: Bug report
+description: shoal crashed, gave a wrong result, or the docs are wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran and what it printed. Trim long output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: shoal version or commit
+      placeholder: v0.1.0 or a commit SHA
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Pool and adapter
+      description: Which wasm and adapter you ran against. Use a public build or our fixtures; do not attach third-party findings here.
+  - type: markdown
+    attributes:
+      value: Security problems in shoal go through private reporting, not this form. See SECURITY.md.
