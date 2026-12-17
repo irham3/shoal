@@ -1,0 +1,13 @@
+{
+  "name": "shoal",
+  "short_name": "shoal",
+  "start_url": "/shoal/",
+  "display": "browser",
+  "background_color": "#F4F1EA",
+  "theme_color": "#F4F1EA",
+  "icons": [
+    { "src": "/shoal/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/shoal/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/shoal/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

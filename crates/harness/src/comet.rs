@@ -1,6 +1,6 @@
 //! Comet weighted pool (a Balancer v1 port): its interface and adapter.
 
-use soroban_sdk::{contractclient, vec, Address, Env, Vec};
+use soroban_sdk::{contractclient, Address, Env, Vec as HostVec};
 
 use crate::{
     adapter::{call_error, Accounting, CallError, PoolAdapter},
@@ -9,6 +9,10 @@ use crate::{
 
 /// Weight of one token in a two-token 50/50 pool (7 decimals).
 pub const HALF_WEIGHT: i128 = 5_000_000;
+/// Comet's `init` requires the weights to add up to exactly this, and each
+/// to lie between 10% and 90% of it (`c_consts.rs`: `MIN_WEIGHT`,
+/// `MAX_WEIGHT`), for 2 to 8 tokens.
+pub const TOTAL_WEIGHT: i128 = 10_000_000;
 /// A 0.3% swap fee (7 decimals).
 pub const FEE_30_BPS: i128 = 30_000;
 
@@ -18,14 +22,14 @@ pub trait Comet {
     fn init(
         env: Env,
         controller: Address,
-        tokens: Vec<Address>,
-        weights: Vec<i128>,
-        balances: Vec<i128>,
+        tokens: HostVec<Address>,
+        weights: HostVec<i128>,
+        balances: HostVec<i128>,
         swap_fee: i128,
     );
     fn gulp(env: Env, t: Address);
-    fn join_pool(env: Env, pool_amount_out: i128, max_amounts_in: Vec<i128>, user: Address);
-    fn exit_pool(env: Env, pool_amount_in: i128, min_amounts_out: Vec<i128>, user: Address);
+    fn join_pool(env: Env, pool_amount_out: i128, max_amounts_in: HostVec<i128>, user: Address);
+    fn exit_pool(env: Env, pool_amount_in: i128, min_amounts_out: HostVec<i128>, user: Address);
     fn swap_exact_amount_in(
         env: Env,
         token_in: Address,
@@ -40,28 +44,30 @@ pub trait Comet {
     fn balance(env: Env, id: Address) -> i128;
 }
 
-/// Adapter for Comet: internal books, 50/50 weights, 0.3% fee.
+/// Adapter for Comet: internal books, any weights Comet accepts, 0.3% fee.
 pub struct BalancerV1 {
     env: Env,
     pool: Address,
-    tokens: [Asset; 2],
+    tokens: Vec<Asset>,
 }
 
 impl BalancerV1 {
     pub fn setup(
         env: &Env,
         wasm: &[u8],
-        tokens: [Asset; 2],
+        tokens: Vec<Asset>,
+        weights: &[i128],
         lp: &Address,
-        amounts: [i128; 2],
+        amounts: &[i128],
     ) -> Result<Self, CallError> {
         let pool = env.register(wasm, ());
+        let addresses = HostVec::from_iter(env, tokens.iter().map(|t| t.address.clone()));
         CometClient::new(env, &pool)
             .try_init(
                 lp,
-                &vec![env, tokens[0].address.clone(), tokens[1].address.clone()],
-                &vec![env, HALF_WEIGHT, HALF_WEIGHT],
-                &vec![env, amounts[0], amounts[1]],
+                &addresses,
+                &host_vec(env, &comet_weights(weights)),
+                &host_vec(env, amounts),
                 &FEE_30_BPS,
             )
             .map_err(call_error)?
@@ -78,6 +84,25 @@ impl BalancerV1 {
     }
 }
 
+/// Scales relative weights to Comet's fixed total. Integer division leaves a
+/// remainder, which goes to the last token so the total is exact.
+pub fn comet_weights(relative: &[i128]) -> Vec<i128> {
+    let sum: i128 = relative.iter().sum();
+    let mut scaled: Vec<i128> = relative
+        .iter()
+        .map(|w| w * TOTAL_WEIGHT / sum.max(1))
+        .collect();
+    let assigned: i128 = scaled.iter().sum();
+    if let Some(last) = scaled.last_mut() {
+        *last += TOTAL_WEIGHT - assigned;
+    }
+    scaled
+}
+
+fn host_vec(env: &Env, items: &[i128]) -> HostVec<i128> {
+    HostVec::from_iter(env, items.iter().copied())
+}
+
 impl PoolAdapter for BalancerV1 {
     fn accounting(&self) -> Accounting {
         Accounting::Internal
@@ -87,7 +112,7 @@ impl PoolAdapter for BalancerV1 {
         &self.pool
     }
 
-    fn tokens(&self) -> &[Asset; 2] {
+    fn tokens(&self) -> &[Asset] {
         &self.tokens
     }
 
@@ -113,16 +138,17 @@ impl PoolAdapter for BalancerV1 {
         Ok(out)
     }
 
-    fn deposit(&self, user: &Address, amounts: [i128; 2]) -> Result<(), CallError> {
+    fn deposit(&self, user: &Address, amounts: &[i128]) -> Result<(), CallError> {
         let books = self.books();
         let supply = self.client().get_total_supply();
-        let shares = (0..2)
-            .map(|i| supply * amounts[i] / books[i].max(1))
+        let shares = amounts
+            .iter()
+            .zip(&books)
+            .map(|(amount, book)| supply * amount / book.max(&1))
             .min()
             .unwrap_or(0);
-        let max_in = vec![&self.env, amounts[0], amounts[1]];
         self.client()
-            .try_join_pool(&shares, &max_in, user)
+            .try_join_pool(&shares, &host_vec(&self.env, amounts), user)
             .map_err(call_error)?
             .map_err(call_error)
     }
@@ -130,14 +156,21 @@ impl PoolAdapter for BalancerV1 {
     fn withdraw(&self, user: &Address, share_bps: i128) -> Result<(), CallError> {
         let shares = self.client().balance(user) * share_bps / 10_000;
         self.client()
-            .try_exit_pool(&shares, &vec![&self.env, 0, 0], user)
+            .try_exit_pool(
+                &shares,
+                &host_vec(&self.env, &vec![0; self.tokens.len()]),
+                user,
+            )
             .map_err(call_error)?
             .map_err(call_error)
     }
 
-    fn books(&self) -> [i128; 2] {
+    fn books(&self) -> Vec<i128> {
         let client = self.client();
-        [0, 1].map(|i| client.get_balance(&self.tokens[i].address))
+        self.tokens
+            .iter()
+            .map(|token| client.get_balance(&token.address))
+            .collect()
     }
 
     fn resync(&self) -> Result<(), CallError> {
@@ -152,5 +185,17 @@ impl PoolAdapter for BalancerV1 {
 
     fn skim(&self, _to: &Address) -> Option<Result<(), CallError>> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weights_scale_to_comets_total() {
+        assert_eq!(comet_weights(&[1, 1]), [HALF_WEIGHT, HALF_WEIGHT]);
+        assert_eq!(comet_weights(&[4, 1]), [8_000_000, 2_000_000]);
+        assert_eq!(comet_weights(&[1, 1, 1]), [3_333_333, 3_333_333, 3_333_334]);
     }
 }
