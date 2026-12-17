@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem in shoal
+    url: https://github.com/irham3/shoal/security/advisories/new
+    about: Use private reporting for security problems.
