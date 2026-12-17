@@ -5,6 +5,10 @@
 
 # shoal
 
+[![ci](https://github.com/irham3/shoal/actions/workflows/ci.yml/badge.svg)](https://github.com/irham3/shoal/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/irham3/shoal)](https://github.com/irham3/shoal/releases)
+[![license](https://img.shields.io/badge/license-Apache--2.0-0B3C49)](LICENSE)
+
 Throw nine misbehaving tokens at your Soroban pool and see which invariant breaks, before an attacker does.
 
 shoal is a kit for AMM developers on Stellar: a zoo of SEP-41 tokens that misbehave on purpose, and a harness that runs your compiled pool against each of them and checks four invariants after every action. It runs locally in seconds and needs no deployment. The same tokens are on testnet for anyone who wants to try them against a live pool of their own.
@@ -16,7 +20,12 @@ Two Stellar AMM exploits in four months happened where a token meets a pool.
 - **Comet, 2026-08-25, 717,518.92 USDC.** The Comet BLND-USDC pool accepted a swap with the same token as input and output. The second write to its books overwrote the first, so the books fell by the amount paid in while the tokens stayed in the pool. [Olympix write-up](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it), [Lumen Loop summary](https://lumenloop.com/knowledge/token-swap-bug-let-attacker-drain-usdc-comet-blnd-usdc-pool-AaIuJWZIf125HxuiaoMoGg).
 - **Six Aquarius pools holding Ultra Stellar yield tokens, 2026-12-06, about $119,600.** Two bugs combined. The pool did not validate its swap input, so an oversized maximum in an exact-output swap was converted into a negative amount. Ultra's yield token contracts then treated the negative transfer as a no-op that reported success, where the SAC rejects it. Ultra Stellar absorbed the whole loss through its own LP accounts, and no user funds were lost. [Lumen Loop post-mortem summary](https://lumenloop.com/news/ultra-token-aquarius-post-mortem-december-6-incident), [DefiLlama entry](https://defillama.com/protocol/aquarius-stellar).
 
-Pool teams have audits, static scanners and monitoring. What they lack is a shared set of hostile tokens and a harness that checks the pool's books after every step. Run against the Comet code from before the exploit, shoal reports the same-token bug as an I1 failure. Run against the fixed commit, it passes.
+Pool teams have audits, static scanners and monitoring. What they lack is a shared set of hostile tokens and a harness that checks the pool's books after every step. Run against the Comet code from before the exploit, shoal reports the same-token bug as an I1 failure. Run against the fixed commit, it passes:
+
+| Comet build | FAIL root causes | Exit |
+|---|---|---|
+| `ef4cbfad`, the code that was exploited | **1**: I1 on `same_token_swap`, with 9 token classes | 1 |
+| `d2fa3a4b`, the fix | 0 | 0 |
 
 ## Quick start
 
@@ -58,6 +67,58 @@ cargo run -p shoal-cli -- matrix --adapter naive-pool --target targets/fetched/C
 ```
 
 It only reads ledger entries and never signs or sends a transaction. Testnet uses the public SDF RPC; mainnet needs `--rpc-url`. Use it only on contracts you own or are authorized to test, and report what you find to the pool's team privately.
+
+## How it works
+
+```mermaid
+flowchart LR
+    W["your pool .wasm<br/>(any soroban-sdk version)"] --> H
+    F["shoal fetch<br/>(read-only RPC)"] -. deployed pool .-> W
+    subgraph H["harness, soroban-sdk 30 test host"]
+        A[adapter] --> S[sequences<br/>fixed and fuzzed]
+        Z["token zoo: 9 classes<br/>+ SAC revoke, SAC clawback"] --> S
+        S --> I[invariants I1 to I4<br/>after every action]
+        I --> C[classify]
+    end
+    C --> R["report: text, Markdown, JSON<br/>grouped by root cause"]
+    R --> X["exit 1 on any FAIL<br/>(CI, GitHub Action)"]
+```
+
+For each token, the harness sets up a fresh pool that pairs it with a plain SAC token, runs a sequence of actions, and reads the books right after each one:
+
+```mermaid
+sequenceDiagram
+    participant H as harness
+    participant P as pool wasm
+    participant T as zoo token
+    H->>P: swap(token_in, token_out, amount)
+    P->>T: transfer_from(trader, pool, amount)
+    T-->>P: moves less, more, or nothing
+    P-->>H: amount out
+    H->>P: books()
+    H->>T: balance(pool)
+    Note over H: I1 held minus recorded,<br/>I2 product of reserves
+```
+
+Each broken invariant is classified once:
+
+```mermaid
+flowchart TD
+    B{invariant broke?} -- no --> PASS
+    B -- yes --> K{matches a sourced entry<br/>in known_design/adapter.toml?}
+    K -- yes --> KD[KNOWN-DESIGN]
+    K -- no --> L{pool works again<br/>after a permissionless resync?}
+    L -- "yes (I4 only)" --> NOTE
+    L -- no --> FAIL
+```
+
+### What is real and what is simulated
+
+| Real | Simulated |
+|---|---|
+| The pool code: the compiled Comet and Soroswap wasm from their public repositories, at pinned commits | The network: everything runs on the soroban-sdk test host, not a validator |
+| Two Stellar Asset Contracts, with authorization revoke and clawback | The nine zoo tokens: our own SEP-41 contract, which misbehaves on purpose |
+| The testnet demo: our naive pool, really broken by one transaction on testnet | Prices: I3 values a trader's holdings at the pool's own spot price before the sequence |
 
 ## What it tests
 
@@ -108,6 +169,19 @@ Each check ends as PASS, FAIL, NOTE or KNOWN-DESIGN. KNOWN-DESIGN means the inva
 | `fixtures/naive-pool`, broken on purpose | **9** (19) | 0 | 269 |
 
 Each row comes from one command. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
+
+## In CI
+
+shoal ships as a GitHub Action. The job fails on any FAIL, and the report lands in the job summary:
+
+```yaml
+- uses: irham3/shoal@main   # pin a commit SHA in real use
+  with:
+    adapter: balancer-v1
+    target: target/wasm32v1-none/release/my_pool.wasm
+```
+
+Inputs, outputs and security notes are in [`docs/github-action.md`](docs/github-action.md).
 
 ## On testnet
 
@@ -164,10 +238,17 @@ crates/cli/            the shoal command
 fixtures/naive-pool/   our own pool with the same-token bug, for the testnet demo
 targets/               third-party wasm with LICENSE and SOURCE.md
 scripts/               build-targets.sh, deploy-testnet.sh, live-demo.sh
-docs/                  results, reports, hardening guide
+docs/                  results, reports, hardening guide, architecture
+assets/brand/          logo, banner and icons
+action.yml             the GitHub Action
 ```
 
-[`docs/hardening.md`](docs/hardening.md) gives, for each token class, the check a pool should add.
+More reading:
+
+- [`docs/hardening.md`](docs/hardening.md): for each token class, the check a pool should add.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how a run works and how to write an adapter.
+- [`docs/comparison.md`](docs/comparison.md): how shoal sits next to Scout, Certora Sunbeam and soroban-sdk fuzzing.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md).
 
 ## License
 
