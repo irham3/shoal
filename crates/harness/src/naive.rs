@@ -4,7 +4,7 @@ use shoal_naive_pool::{NaivePool as NaivePoolContract, NaivePoolClient};
 use soroban_sdk::{Address, Env};
 
 use crate::{
-    adapter::{call_error, Accounting, CallError, PoolAdapter},
+    adapter::{call_error, two_of, Accounting, AdapterKind, CallError, PoolAdapter},
     asset::Asset,
 };
 
@@ -20,10 +20,12 @@ impl NaivePool {
     pub fn setup(
         env: &Env,
         wasm: &[u8],
-        tokens: [Asset; 2],
+        tokens: Vec<Asset>,
         lp: &Address,
-        amounts: [i128; 2],
+        amounts: &[i128],
     ) -> Result<Self, CallError> {
+        let tokens = two_of(AdapterKind::NaivePool, tokens)?;
+        let amounts = two_of(AdapterKind::NaivePool, amounts.to_vec())?;
         let args = (tokens[0].address.clone(), tokens[1].address.clone());
         let pool = if wasm.is_empty() {
             env.register(NaivePoolContract, args)
@@ -35,7 +37,7 @@ impl NaivePool {
             pool,
             tokens,
         };
-        adapter.deposit(lp, amounts)?;
+        adapter.deposit(lp, &amounts)?;
         Ok(adapter)
     }
 
@@ -53,7 +55,7 @@ impl PoolAdapter for NaivePool {
         &self.pool
     }
 
-    fn tokens(&self) -> &[Asset; 2] {
+    fn tokens(&self) -> &[Asset] {
         &self.tokens
     }
 
@@ -76,9 +78,10 @@ impl PoolAdapter for NaivePool {
             .map_err(call_error)
     }
 
-    fn deposit(&self, user: &Address, amounts: [i128; 2]) -> Result<(), CallError> {
+    fn deposit(&self, user: &Address, amounts: &[i128]) -> Result<(), CallError> {
+        let [a, b] = two_of(AdapterKind::NaivePool, amounts.to_vec())?;
         self.client()
-            .try_deposit(user, &amounts[0], &amounts[1])
+            .try_deposit(user, &a, &b)
             .map_err(call_error)?
             .map_err(call_error)?;
         Ok(())
@@ -93,9 +96,9 @@ impl PoolAdapter for NaivePool {
         Ok(())
     }
 
-    fn books(&self) -> [i128; 2] {
+    fn books(&self) -> Vec<i128> {
         let (a, b) = self.client().reserves();
-        [a, b]
+        vec![a, b]
     }
 
     fn resync(&self) -> Result<(), CallError> {
