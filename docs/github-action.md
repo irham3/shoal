@@ -38,6 +38,7 @@ jobs:
 |---|---|
 | `fail-root-causes` | Number of FAIL root causes |
 | `report-json` | Path to the JSON report |
+| `exit-code` | 0 with no FAIL, 1 with at least one FAIL, 2 on a usage error |
 
 Upload the reports with `actions/upload-artifact` if you want to keep them.
 

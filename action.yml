@@ -31,6 +31,9 @@ outputs:
   report-json:
     description: Path to the JSON report.
     value: ${{ steps.run.outputs.report-json }}
+  exit-code:
+    description: shoal's exit code. 0 means no FAIL, 1 means at least one FAIL, 2 means a usage error.
+    value: ${{ steps.run.outputs.exit-code }}
 
 runs:
   using: composite
@@ -90,4 +93,11 @@ runs:
         fi
         echo "fail-root-causes=$causes" >> "$GITHUB_OUTPUT"
         echo "report-json=$REPORT_DIR/report.json" >> "$GITHUB_OUTPUT"
-        exit "$code"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+
+    # A separate step, so the outputs above are kept when the job fails.
+    - name: Fail on findings
+      shell: bash
+      env:
+        CODE: ${{ steps.run.outputs.exit-code }}
+      run: exit "$CODE"
