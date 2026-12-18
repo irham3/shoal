@@ -45,6 +45,7 @@ pub fn for_adapter(kind: AdapterKind) -> Vec<KnownDesign> {
         AdapterKind::BalancerV1 => include_str!("../known_design/balancer-v1.toml"),
         AdapterKind::UniV2Pair => include_str!("../known_design/univ2-pair.toml"),
         AdapterKind::NaivePool => "",
+        AdapterKind::CurveStableSwap => "",
     };
     parse(text).expect("shipped known-design files parse")
 }

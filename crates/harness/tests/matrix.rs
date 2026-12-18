@@ -8,11 +8,12 @@ use shoal_harness::{
     known_design,
     layout::Layout,
     report::{self, Row, Status},
-    scenario::{fixed_sequences, fuzz_sequence, run, Placement},
+    scenario::{fixed_sequences, fuzz_sequence, run, Placement, Verdict},
 };
 
 const COMET_EXPLOITED: &[u8] = include_bytes!("../../../targets/comet-ef4cbfad.wasm");
 const COMET_FIXED: &[u8] = include_bytes!("../../../targets/comet-d2fa3a4b.wasm");
+const CURVE_POOL2: &[u8] = include_bytes!("../../../targets/curve-pool2-5e9a846.wasm");
 
 fn matrix(kind: AdapterKind, target: &str, wasm: &[u8]) -> Vec<Row> {
     matrix_in(kind, Layout::Even2, target, wasm)
@@ -106,6 +107,28 @@ fn soroswap_pair_shows_skim_and_sync_as_known_design() {
     assert_eq!(report::count(&rows, Status::Fail), 0);
     assert!(has(&rows, Status::KnownDesign, "rebase_up", "I3"));
     assert!(has(&rows, Status::KnownDesign, "balance_drop", "I4"));
+}
+
+#[test]
+fn curve_deploys_through_its_factory_and_trades_a_plain_token() {
+    let placement = Placement::for_layout(Layout::Even2);
+    for seq in fixed_sequences() {
+        let Some(outcome) = run(
+            AdapterKind::CurveStableSwap,
+            CURVE_POOL2,
+            placement,
+            Subject::from_name("decimals_18").expect("zoo class"),
+            &seq,
+        ) else {
+            continue;
+        };
+        assert!(
+            outcome.checks.iter().all(|c| c.verdict == Verdict::Pass),
+            "{}: {:?}",
+            seq.name,
+            outcome.checks
+        );
+    }
 }
 
 #[test]
