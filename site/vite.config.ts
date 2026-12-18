@@ -21,6 +21,7 @@ const TARGETS = [
   { file: "comet-ef4cbfad", name: "Comet <code>ef4cbfad</code>", note: "exploited on 2026-08-25" },
   { file: "comet-d2fa3a4b", name: "Comet <code>d2fa3a4b</code>", note: "the fix" },
   { file: "soroswap-pair-2adfed2", name: "Soroswap pair <code>2adfed2</code>", note: "Uniswap V2 style" },
+  { file: "curve-pool2-5e9a846", name: "Curve StableSwap <code>v0.1.0</code>", note: "published test build, 2 coins" },
   { file: "naive-pool", name: "naive pool", note: "ours, broken on purpose" },
 ];
 

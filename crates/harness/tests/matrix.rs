@@ -1,6 +1,6 @@
 //! Regression rows the README promises: Comet fails at the exploited commit
-//! and passes at the fix, in every layout, Soroswap shows only known-design
-//! rows, and the deliberately broken fixture fails.
+//! and passes at the fix, in every layout, Soroswap and Curve show only
+//! known-design rows, and the deliberately broken fixture fails.
 
 use shoal_harness::{
     adapter::AdapterKind,
@@ -13,6 +13,7 @@ use shoal_harness::{
 
 const COMET_EXPLOITED: &[u8] = include_bytes!("../../../targets/comet-ef4cbfad.wasm");
 const COMET_FIXED: &[u8] = include_bytes!("../../../targets/comet-d2fa3a4b.wasm");
+const CURVE_POOL2: &[u8] = include_bytes!("../../../targets/curve-pool2-5e9a846.wasm");
 
 fn matrix(kind: AdapterKind, target: &str, wasm: &[u8]) -> Vec<Row> {
     matrix_in(kind, Layout::Even2, target, wasm)
@@ -106,6 +107,17 @@ fn soroswap_pair_shows_skim_and_sync_as_known_design() {
     assert_eq!(report::count(&rows, Status::Fail), 0);
     assert!(has(&rows, Status::KnownDesign, "rebase_up", "I3"));
     assert!(has(&rows, Status::KnownDesign, "balance_drop", "I4"));
+}
+
+#[test]
+fn curve_test_build_has_no_fail_rows() {
+    let rows = matrix(
+        AdapterKind::CurveStableSwap,
+        "targets/curve-pool2-5e9a846.wasm",
+        CURVE_POOL2,
+    );
+    assert_eq!(report::count(&rows, Status::Fail), 0);
+    assert!(rows.iter().any(|r| r.status == Status::Pass));
 }
 
 #[test]

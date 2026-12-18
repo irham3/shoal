@@ -7,6 +7,7 @@
 pub mod adapter;
 pub mod asset;
 pub mod comet;
+pub mod curve;
 pub mod invariant;
 pub mod known_design;
 pub mod layout;

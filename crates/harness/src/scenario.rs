@@ -626,6 +626,7 @@ pub fn run(
         let gap_before = world.gap();
         let books_before = world.pool.books();
         let held_before = world.pool_held();
+        let price_before = world.pool.virtual_price();
         let result = world.apply(action);
         match &result {
             Ok(()) => outcome.trace.push(format!("{label}: ok")),
@@ -646,6 +647,19 @@ pub fn run(
             );
         }
         if matches!(action, Action::Swap { .. }) {
+            if let Some(before) = price_before {
+                // StableSwap: K is not a product, so I2 is the pool's own
+                // virtual price, which a swap's fee can only raise.
+                if let Some(after) = world.pool.virtual_price().filter(|&a| a < before) {
+                    rec.record(
+                        Invariant::K,
+                        Verdict::Fail,
+                        action.cause(),
+                        format!("{label}: virtual price fell from {before} to {after}"),
+                    );
+                }
+                continue;
+            }
             // Internal books: the reserves the swap was priced on, moved by
             // what the pool actually received and paid. Balance-based books
             // are reset from balances by the swap itself, and any surplus

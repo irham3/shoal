@@ -10,6 +10,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - I2 compares the weighted product of the reserves and I3 prices tokens at the weighted spot price. Equal weights give the old results.
 - Reports group rows by root cause, with per-row detail behind `--verbose`.
 - A composite GitHub Action (`action.yml`) and a project site.
+- `curve-stableswap` adapter for Curve StableSwap pools of two or three tokens, deployed through Curve's factory and tested from Curve's published test wasm. For these pools I2 checks that a swap does not lower the virtual price.
 
 ## [0.1.0] - 2026-12-17
 

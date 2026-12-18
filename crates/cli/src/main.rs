@@ -31,11 +31,12 @@ USAGE:
               read-only: saves the wasm to targets/fetched/ after checking its on-chain hash.
               Use it only on contracts you own or are authorized to test.
 
-Adapters: balancer-v1 (Comet), univ2-pair (Soroswap pair), naive-pool (our broken fixture;
---target is optional and defaults to the built-in copy).
+Adapters: balancer-v1 (Comet), univ2-pair (Soroswap pair), curve-stableswap (Curve
+StableSwap, deployed through Curve's factory), naive-pool (our broken fixture; --target is
+optional and defaults to the built-in copy).
 
 Layouts: 50/50 (default), 80/20 and 3x33 (three tokens, equal weights). Only
-balancer-v1 takes weights or a third token. The 50/50 pool tests the token against a
+balancer-v1 takes weights; balancer-v1 and curve-stableswap take a third token. The 50/50 pool tests the token against a
 plain token; the others put it last and swap it against token 0.
 
 Reports group non-PASS rows by root cause. Add --verbose to matrix, run or fuzz

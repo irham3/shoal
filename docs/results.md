@@ -9,6 +9,8 @@ A matrix run plays 9 fixed sequences against a pool seeded with each of 11 token
 | Comet `ef4cbfad` (exploited 2026-08-25) | `cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1` | 1 | **1 FAIL root cause**: I1 on `same_token_swap`, across 9 token classes (9 rows). The books drop by the amount paid in, the bug class of the August exploit. 269 PASS, 10 KNOWN-DESIGN rows in 5 root causes. |
 | Comet `d2fa3a4b` (the fix) | `cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1` | 0 | 0 FAIL. The same-token swap is rejected. 280 PASS, 8 KNOWN-DESIGN rows in 5 root causes. |
 | Soroswap pair `2adfed2` | `cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair` | 0 | 0 FAIL. 273 PASS, 15 KNOWN-DESIGN rows in 5 root causes, among them `skim` paying a rebase to any caller and swaps blocked until `sync`. |
+| Curve StableSwap, published test build v0.1.0, 2 coins (`curvefi/curve-frontend` fixtures at `5e9a846`) | `cargo run -p shoal-cli -- matrix --target targets/curve-pool2-5e9a846.wasm --adapter curve-stableswap` | 0 | 0 FAIL. 283 PASS, 5 KNOWN-DESIGN rows in 3 root causes: fee-on-transfer books on a plain pool, and a token whose transfer returns quietly. |
+| Curve StableSwap, published test build v0.1.0, 3 coins | `cargo run -p shoal-cli -- matrix --target targets/curve-pool3-5e9a846.wasm --adapter curve-stableswap --layout 3x33` | 0 | 0 FAIL. Same result as 2 coins: 283 PASS, 5 KNOWN-DESIGN rows in 3 root causes. |
 | `fixtures/naive-pool` (ours, broken on purpose) | `cargo run -p shoal-cli -- matrix --adapter naive-pool` | 1 | 9 FAIL root causes (19 rows). The same-token swap breaks I1 for all 11 token behaviors. Fee-on-transfer breaks I1 and I2 in several sequences, and quiet transfers break I1, I2 and I3. 269 PASS. |
 
 Seeded fuzz, 10 seeds of 40 random steps per token behavior:
@@ -23,8 +25,9 @@ Seeded fuzz, 10 seeds of 40 random steps per token behavior:
 A KNOWN-DESIGN row is an invariant that did break, for a reason that is documented or inherent to the pool's design. Each one is listed with its reason and a source in `crates/harness/known_design/<adapter>.toml`:
 
 - Comet books the amount named in `transfer_from`, so a fee-on-transfer token breaks its books. Balancer v1, which Comet ports, was drained this way through the STA token in June 2020.
-- A token whose `transfer_from` returns quietly when the sender is short breaks SEP-41, and Comet relies on SEP-41 there.
+- A token whose `transfer_from` returns quietly when the sender is short breaks SEP-41, and Comet and Curve rely on SEP-41 there.
 - The Soroswap pair pays any surplus to whoever calls `skim`, and needs `sync` after a balance drops. Both are documented Uniswap V2 behavior.
+- A plain Curve pool (asset type 0) books the amount named in the transfer. Curve's StableSwap-NG documentation lists fee-on-transfer tokens under asset type 2 (rebasing), which Curve's published Soroban test build does not deploy. Curve has not published its Soroban source, so these rows come from the published test wasm, not from Curve's mainnet pool code.
 - A token whose `balance` over-reports breaks SEP-41, and any pool that reads balances books the lie.
 
 Add `--verbose` to any command to print every row as well.

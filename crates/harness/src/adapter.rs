@@ -3,7 +3,8 @@
 use soroban_sdk::{Address, Env};
 
 use crate::{
-    asset::Asset, comet::BalancerV1, layout::equal_weights, naive::NaivePool, univ2::UniV2Pair,
+    asset::Asset, comet::BalancerV1, curve::CurveStableSwap, layout::equal_weights,
+    naive::NaivePool, univ2::UniV2Pair,
 };
 
 /// How a pool knows its reserves.
@@ -49,6 +50,13 @@ pub trait PoolAdapter {
 
     /// Permissionless payout of any surplus to `to` (`skim`), if the pool has it.
     fn skim(&self, to: &Address) -> Option<Result<(), CallError>>;
+
+    /// The pool's own virtual price (value of one LP share), for pools whose
+    /// curve is not a weighted product. I2 then checks that a swap does not
+    /// lower it. `None` keeps the weighted product check.
+    fn virtual_price(&self) -> Option<i128> {
+        None
+    }
 }
 
 /// The adapters the CLI knows by name.
@@ -60,13 +68,16 @@ pub enum AdapterKind {
     UniV2Pair,
     /// `fixtures/naive-pool`, deliberately vulnerable.
     NaivePool,
+    /// Curve StableSwap plain pools, deployed through Curve's factory.
+    CurveStableSwap,
 }
 
 impl AdapterKind {
-    pub const ALL: [AdapterKind; 3] = [
+    pub const ALL: [AdapterKind; 4] = [
         AdapterKind::BalancerV1,
         AdapterKind::UniV2Pair,
         AdapterKind::NaivePool,
+        AdapterKind::CurveStableSwap,
     ];
 
     pub fn name(self) -> &'static str {
@@ -74,6 +85,7 @@ impl AdapterKind {
             AdapterKind::BalancerV1 => "balancer-v1",
             AdapterKind::UniV2Pair => "univ2-pair",
             AdapterKind::NaivePool => "naive-pool",
+            AdapterKind::CurveStableSwap => "curve-stableswap",
         }
     }
 
@@ -84,19 +96,21 @@ impl AdapterKind {
     /// Whether this kind of pool can be set up with these relative weights,
     /// one per token.
     pub fn check_weights(self, weights: &[i128]) -> Result<(), CallError> {
-        if self == AdapterKind::BalancerV1 || (weights.len() == 2 && equal_weights(weights)) {
+        let (counts, what) = match self {
+            AdapterKind::BalancerV1 => return Ok(()),
+            AdapterKind::CurveStableSwap => (2..=3, "two or three tokens"),
+            AdapterKind::UniV2Pair | AdapterKind::NaivePool => (2..=2, "two tokens"),
+        };
+        if counts.contains(&weights.len()) && equal_weights(weights) {
             Ok(())
         } else {
-            Err(format!(
-                "{} pools take two tokens at equal weight",
-                self.name()
-            ))
+            Err(format!("{} pools take {what} at equal weight", self.name()))
         }
     }
 
     /// Deploys `wasm` with `tokens` at relative `weights` and seeds it from
     /// `lp` with `amounts` of each token. `lp` must already hold the tokens.
-    /// Only Balancer v1 pools take weights; the others need them equal.
+    /// Only Balancer v1 pools take uneven weights.
     pub fn setup(
         self,
         env: &Env,
@@ -113,6 +127,9 @@ impl AdapterKind {
             }
             AdapterKind::UniV2Pair => Box::new(UniV2Pair::setup(env, wasm, tokens, lp, amounts)?),
             AdapterKind::NaivePool => Box::new(NaivePool::setup(env, wasm, tokens, lp, amounts)?),
+            AdapterKind::CurveStableSwap => {
+                Box::new(CurveStableSwap::setup(env, wasm, tokens, lp, amounts)?)
+            }
         })
     }
 }

@@ -15,6 +15,7 @@ Run the kit:
 cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1
 cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1
 cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair
+cargo run -p shoal-cli -- matrix --target targets/curve-pool2-5e9a846.wasm --adapter curve-stableswap
 cargo run -p shoal-cli -- matrix --adapter naive-pool
 cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
 cargo run -p shoal-cli -- help
