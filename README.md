@@ -166,8 +166,8 @@ Each check ends as PASS, FAIL, NOTE or KNOWN-DESIGN. KNOWN-DESIGN means the inva
 | Comet `ef4cbfad`, exploited | **1** (9): I1 on `same_token_swap`, 9 token classes | 5 (10) | 269 |
 | Comet `d2fa3a4b`, fixed | 0 | 5 (8) | 280 |
 | Soroswap pair `2adfed2` | 0 | 5 (15) | 273 |
-| Curve StableSwap `5e9a846`, published test build, 2 coins | 0 | 3 (5) | 283 |
-| Curve StableSwap `5e9a846`, published test build, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
+| Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 3 (5) | 283 |
+| Curve StableSwap, published test build v0.1.0, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
 | `fixtures/naive-pool`, broken on purpose | **9** (19) | 0 | 269 |
 
 Each row comes from one command. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
@@ -222,7 +222,7 @@ To redeploy everything under your own identity: `scripts/deploy-testnet.sh` (nee
 
 - **Aquarius is not tested.** Its contract source is not public, so there is no wasm to load and no adapter. The pool-side cause is what the `zero_and_negative` sequence checks: all four pools here reject zero and negative amounts. The token side is in the zoo: `transfer_returns_quietly` accepts a negative transfer and moves nothing.
 - **The fuzzing is simple.** It is a seeded random walk over a fixed set of actions with a small xorshift generator. No coverage guidance and no shrinking.
-- **Curve: no public source, tested from published wasm.** Curve has not published its Soroban source. shoal tests the wasm Curve committed as test fixtures to `curvefi/curve-frontend`, deployed through Curve's own factory. That is not the code of Curve's mainnet pools: the first mainnet pool runs a newer build with a different hash. Tokens are declared as plain (asset type 0), since the test build does not deploy rebasing (type 2) pools.
+- **Curve: no public source, tested from published wasm.** Curve has not published its Soroban source. shoal tests Curve's published test build (v0.1.0, from the `curvefi/curve-frontend` fixtures at `5e9a846`), deployed through Curve's own factory. The first mainnet pool runs a different build: its hash differs and its source is not public either. Tokens are declared as plain (asset type 0), since the test build does not deploy rebasing (type 2) pools.
 - **Three layouts.** `--layout` picks 50/50 (the default), 80/20 or three tokens at equal weight (`3x33`). Only Comet takes uneven weights, and only Comet and Curve take a third token; Soroswap pairs and the naive pool are two-token 50/50 by design. Comet gives the same result in every layout: ef4cbfad has 9 FAIL rows in 1 root cause, d2fa3a4b has none.
 - **Adapters are needed where interfaces differ.** Four ship. A pool with another interface needs a new adapter file.
 - **KNOWN-DESIGN is a judgment.** Each entry cites its source, but deciding that a broken invariant is acceptable for a pool is a call for the pool's team to make.
