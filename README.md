@@ -57,7 +57,7 @@ cargo run -p shoal-cli -- matrix --adapter balancer-v1 --target path/to/your_poo
 cargo test --workspace
 ```
 
-`--target` takes any compiled pool wasm, including one built with an old soroban-sdk. The harness loads it at runtime on a soroban-sdk 30 host, so you never need the pool's original toolchain. Your pool needs an adapter only if its interface differs from the three that ship: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair) and `naive-pool` (our broken fixture). An adapter is one file of under 200 lines; see `crates/harness/src/univ2.rs`.
+`--target` takes any compiled pool wasm, including one built with an old soroban-sdk. The harness loads it at runtime on a soroban-sdk 30 host, so you never need the pool's original toolchain. Your pool needs an adapter only if its interface differs from the four that ship: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair), `curve-stableswap` (Curve) and `naive-pool` (our broken fixture). An adapter is one file of under 200 lines; see `crates/harness/src/univ2.rs`.
 
 To test a pool that is already deployed, fetch its wasm first. `shoal fetch` reads the contract instance and its code entry over RPC, checks the sha256 of the code against the hash the instance points to, and saves it to `targets/fetched/` (gitignored):
 
@@ -116,7 +116,7 @@ flowchart TD
 
 | Real | Simulated |
 |---|---|
-| The pool code: the compiled Comet and Soroswap wasm from their public repositories, at pinned commits | The network: everything runs on the soroban-sdk test host, not a validator |
+| The pool code: the compiled Comet and Soroswap wasm from their public repositories, and Curve's published test build, at pinned commits | The network: everything runs on the soroban-sdk test host, not a validator |
 | Two Stellar Asset Contracts, with authorization revoke and clawback | The nine zoo tokens: our own SEP-41 contract, which misbehaves on purpose |
 | The testnet demo: our naive pool, really broken by one transaction on testnet | Prices: I3 values a trader's holdings at the pool's own spot price before the sequence |
 
@@ -147,7 +147,7 @@ A token that calls back into the pool during `transfer` is not in the zoo. Sorob
 Checked right after every pool action, before anything can resync the books:
 
 - **I1, books.** The action keeps the books honest. With internal books (Comet), held minus recorded must not change. With balance-based reserves (Soroswap), recorded must not rise above held. Drift the token causes between actions, such as a rebase, is not blamed on the pool.
-- **I2, K.** A swap does not lower the product of reserves, counted on what the pool actually received and paid.
+- **I2, K.** A swap does not lower the product of reserves, counted on what the pool actually received and paid. StableSwap is not a product curve, so for Curve I2 checks instead that a swap does not lower the pool's own virtual price (`get_virtual_price`).
 - **I3, value.** A trader who is not an LP ends a sequence with no profit, priced at the pool's spot price before the sequence.
 - **I4, liveness.** After a permissionless resync (`gulp`, `sync`), swaps, deposits and withdrawals work again. A pool that is blocked until a resync is a NOTE; one that stays blocked is a FAIL.
 
@@ -166,6 +166,8 @@ Each check ends as PASS, FAIL, NOTE or KNOWN-DESIGN. KNOWN-DESIGN means the inva
 | Comet `ef4cbfad`, exploited | **1** (9): I1 on `same_token_swap`, 9 token classes | 5 (10) | 269 |
 | Comet `d2fa3a4b`, fixed | 0 | 5 (8) | 280 |
 | Soroswap pair `2adfed2` | 0 | 5 (15) | 273 |
+| Curve StableSwap `5e9a846`, published test build, 2 coins | 0 | 3 (5) | 283 |
+| Curve StableSwap `5e9a846`, published test build, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
 | `fixtures/naive-pool`, broken on purpose | **9** (19) | 0 | 269 |
 
 Each row comes from one command. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
@@ -218,10 +220,11 @@ To redeploy everything under your own identity: `scripts/deploy-testnet.sh` (nee
 
 ## Limits
 
-- **Aquarius is not tested.** Its contract source is not public, so there is no wasm to load and no adapter. The pool-side cause is what the `zero_and_negative` sequence checks: all three pools here reject zero and negative amounts. The token side is in the zoo: `transfer_returns_quietly` accepts a negative transfer and moves nothing.
+- **Aquarius is not tested.** Its contract source is not public, so there is no wasm to load and no adapter. The pool-side cause is what the `zero_and_negative` sequence checks: all four pools here reject zero and negative amounts. The token side is in the zoo: `transfer_returns_quietly` accepts a negative transfer and moves nothing.
 - **The fuzzing is simple.** It is a seeded random walk over a fixed set of actions with a small xorshift generator. No coverage guidance and no shrinking.
-- **Three layouts, Comet only.** `--layout` picks 50/50 (the default), 80/20 or three tokens at equal weight (`3x33`). Only the Comet adapter can set up the last two; Soroswap pairs and the naive pool are two-token 50/50 by design. Comet gives the same result in every layout: ef4cbfad has 9 FAIL rows in 1 root cause, d2fa3a4b has none.
-- **Adapters are needed where interfaces differ.** Three ship. A pool with another interface needs a new adapter file.
+- **Curve: no public source, tested from published wasm.** Curve has not published its Soroban source. shoal tests the wasm Curve committed as test fixtures to `curvefi/curve-frontend`, deployed through Curve's own factory. That is not the code of Curve's mainnet pools: the first mainnet pool runs a newer build with a different hash. Tokens are declared as plain (asset type 0), since the test build does not deploy rebasing (type 2) pools.
+- **Three layouts.** `--layout` picks 50/50 (the default), 80/20 or three tokens at equal weight (`3x33`). Only Comet takes uneven weights, and only Comet and Curve take a third token; Soroswap pairs and the naive pool are two-token 50/50 by design. Comet gives the same result in every layout: ef4cbfad has 9 FAIL rows in 1 root cause, d2fa3a4b has none.
+- **Adapters are needed where interfaces differ.** Four ship. A pool with another interface needs a new adapter file.
 - **KNOWN-DESIGN is a judgment.** Each entry cites its source, but deciding that a broken invariant is acceptable for a pool is a call for the pool's team to make.
 - **Third-party wasm only.** `targets/` holds compiled wasm with each project's license and a `SOURCE.md` naming the repository, commit and build command. No third-party source is in this repository. `scripts/build-targets.sh` rebuilds them with Rust 1.76.0.
 
@@ -252,4 +255,4 @@ More reading:
 
 ## License
 
-Apache-2.0. Files under `targets/` keep their own licenses (AGPL-3.0 for Comet, Apache-2.0 for Soroswap).
+Apache-2.0. Files under `targets/` keep their own licenses (AGPL-3.0 for Comet, Apache-2.0 for Soroswap, MIT for Curve).
