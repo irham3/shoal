@@ -57,7 +57,7 @@ cargo run -p shoal-cli -- matrix --adapter balancer-v1 --target path/to/your_poo
 cargo test --workspace
 ```
 
-`--target` takes any compiled pool wasm, including one built with an old soroban-sdk. The harness loads it at runtime on a soroban-sdk 30 host, so you never need the pool's original toolchain. Your pool needs an adapter only if its interface differs from the four that ship: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair), `curve-stableswap` (Curve) and `naive-pool` (our broken fixture). An adapter is one file of under 200 lines; see `crates/harness/src/univ2.rs`.
+`--target` takes any compiled pool wasm, including one built with an old soroban-sdk. The harness loads it at runtime on a soroban-sdk 30 host, so you never need the pool's original toolchain. Your pool needs an adapter only if its interface differs from the four that ship: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair), `curve-stableswap` (Curve) and `naive-pool` (our broken fixture). An adapter is one file; `crates/harness/src/univ2.rs` is the shortest one for a real pool.
 
 To test a pool that is already deployed, fetch its wasm first. `shoal fetch` reads the contract instance and its code entry over RPC, checks the sha256 of the code against the hash the instance points to, and saves it to `targets/fetched/` (gitignored):
 
@@ -214,7 +214,7 @@ swap tx  https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dc
 after   books(B)=99503972697  held(B)=100003972697  held-books=500000000
 ```
 
-Swap transaction: [`9847b9df…2ffb`](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb). The pool still holds the 50 tokens, but its books dropped by exactly that amount.
+Swap transaction: [`9847b9df…2ffb`](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb). The pool still holds the 50 tokens paid in, but the gap between its books and its balance grew by exactly that amount.
 
 To redeploy everything under your own identity: `scripts/deploy-testnet.sh` (needs the stellar CLI and a funded testnet identity, `SOURCE=<name>`).
 

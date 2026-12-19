@@ -100,7 +100,11 @@ fn target(args: &Args) -> Result<Target, String> {
     let wasm = if path.is_empty() {
         Vec::new()
     } else {
-        fs::read(&path).map_err(|e| format!("cannot read {path}: {e}"))?
+        let bytes = fs::read(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+        if !bytes.starts_with(b"\0asm") {
+            return Err(format!("{path} is not a wasm file"));
+        }
+        bytes
     };
     let layout = match args.get("layout") {
         None => Layout::default(),
@@ -131,9 +135,15 @@ fn subjects(args: &Args) -> Result<Vec<Subject>, String> {
     }
 }
 
+/// 1 on any FAIL. 2 when nothing was checked at all, so that a wrong
+/// `--adapter` cannot pass a CI job.
 fn exit_for(rows: &[Row]) -> ExitCode {
-    if report::count(rows, Status::Fail) > 0 {
+    let count = |status| report::count(rows, status);
+    if count(Status::Fail) > 0 {
         ExitCode::from(1)
+    } else if count(Status::Pass) + count(Status::KnownDesign) == 0 {
+        eprintln!("error: no invariant was checked. Does --adapter match this pool wasm?");
+        ExitCode::from(2)
     } else {
         ExitCode::SUCCESS
     }

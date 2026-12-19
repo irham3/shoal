@@ -4,6 +4,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-19
+
+### Fixed
+
+- A run that checks no invariant, for example because `--adapter` does not match the pool wasm, now exits 2 instead of 0.
+- A `--target` file that is not wasm is reported as a usage error instead of a panic.
+- The README, site and demo script describe the testnet swap correctly: the gap between the pool's books and its balance grew by the amount paid in.
+- The action's `adapter` input lists `curve-stableswap`.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added
@@ -31,6 +40,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Testnet deployment of the zoo and the naive pool, with a live demo script.
 - Release workflow with macOS arm64 and Linux x86_64 binaries and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/irham3/shoal/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/irham3/shoal/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/irham3/shoal/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/irham3/shoal/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/irham3/shoal/releases/tag/v0.1.0

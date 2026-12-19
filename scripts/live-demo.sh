@@ -59,5 +59,5 @@ SWAP_TX="$(send "$POOL" swap --user "$USER_ADDR" --token_in "$TOKEN_B" --token_o
   --amount_in "$AMOUNT" --min_out 0)"
 echo "swap tx  https://stellar.expert/explorer/testnet/tx/$SWAP_TX  (token B in, token B out)"
 report after
-echo "The pool still holds the tokens, but its books dropped by the amount paid in."
+echo "The pool still holds the tokens, but the gap between its books and its balance grew by the amount paid in."
 echo "shoal invariant I1 flags exactly this: the books moved against the holdings."

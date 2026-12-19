@@ -7,7 +7,7 @@ branding:
 
 inputs:
   adapter:
-    description: Pool interface. One of balancer-v1, univ2-pair, naive-pool.
+    description: Pool interface. One of balancer-v1, univ2-pair, curve-stableswap, naive-pool.
     required: true
   target:
     description: Path to the compiled pool wasm, relative to the workspace. Not needed for naive-pool.
@@ -15,7 +15,7 @@ inputs:
     default: ""
   version:
     description: >-
-      Release tag to download (for example v0.2.0). Leave empty to build shoal
+      Release tag to download (for example v0.2.1). Leave empty to build shoal
       from the action's own source, which matches the action ref but takes a few minutes.
     required: false
     default: ""
@@ -32,7 +32,7 @@ outputs:
     description: Path to the JSON report.
     value: ${{ steps.run.outputs.report-json }}
   exit-code:
-    description: shoal's exit code. 0 means no FAIL, 1 means at least one FAIL, 2 means a usage error.
+    description: shoal's exit code. 0 means no FAIL, 1 means at least one FAIL, 2 means a usage error or nothing checked.
     value: ${{ steps.run.outputs.exit-code }}
 
 runs:

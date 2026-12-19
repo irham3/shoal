@@ -31,7 +31,7 @@ shoal has three crates and one fixture:
 - `books()`: the reserves the pool has recorded.
 - `resync()` and `skim()`: the permissionless calls a pool offers, if any.
 
-An adapter is one file of under 200 lines. `univ2.rs` is the shortest example.
+An adapter is one file. `univ2.rs` is the shortest example for a real pool.
 
 ## Why the checks run before any resync
 

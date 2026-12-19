@@ -29,7 +29,7 @@ jobs:
 |---|---|---|---|
 | `adapter` | yes | | `balancer-v1`, `univ2-pair` or `naive-pool` |
 | `target` | for real pools | | Path to the compiled pool wasm |
-| `version` | no | empty | A release tag such as `v0.2.0` to download a prebuilt binary (Linux x64, macOS arm64). Empty builds shoal from the action's own source, which takes a few minutes the first time. |
+| `version` | no | empty | A release tag such as `v0.2.1` to download a prebuilt binary (Linux x64, macOS arm64). Empty builds shoal from the action's own source, which takes a few minutes the first time. |
 | `report-dir` | no | `shoal-report` | Where `report.md` and `report.json` are written |
 
 ## Outputs
@@ -38,7 +38,7 @@ jobs:
 |---|---|
 | `fail-root-causes` | Number of FAIL root causes |
 | `report-json` | Path to the JSON report |
-| `exit-code` | 0 with no FAIL, 1 with at least one FAIL, 2 on a usage error |
+| `exit-code` | 0 with no FAIL, 1 with at least one FAIL, 2 on a usage error or when nothing was checked |
 
 Outputs are set even when the step fails, so a later step with `if: always()` can read them. Upload the reports with `actions/upload-artifact` if you want to keep them.
 
