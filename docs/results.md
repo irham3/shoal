@@ -1,8 +1,8 @@
 # Results
 
-Every row below comes from one command run in a fresh clone. Reports group the rows that are not PASS by root cause: one bug that shows up with nine token classes is one FAIL root cause covering nine rows. The full reports, with a replay command for every root cause and every row, are in [`docs/reports/`](reports/).
+Every row below comes from one command run in a fresh clone. Reports group the rows that are not PASS by root cause: one bug that shows up with many token classes is one FAIL root cause covering many rows. The full reports, with a replay command for every root cause and every row, are in [`docs/reports/`](reports/).
 
-A matrix run plays 9 fixed sequences against a pool seeded with each of 11 token behaviors (the nine zoo classes plus a real SAC with authorization revoke and one with clawback) and checks 4 invariants per sequence. Sequences that need an issuer power the token lacks are skipped, which leaves 72 sequences and 288 checks per target.
+A matrix run plays the fixed sequences against a pool seeded with each token behavior (the zoo classes plus a real SAC with authorization revoke and one with clawback) and checks 4 invariants per sequence. Sequences that need an issuer power the token lacks are skipped, which leaves 72 sequences and 288 checks per target.
 
 | Target | Command | Exit | Result |
 |---|---|---|---|
