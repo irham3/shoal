@@ -17,7 +17,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
-- `sha2` 0.11 for the hash check in `fetch`. CI actions updated to current major versions, with a release dry run that checks `SHA256SUMS` on every pull request.
+- `sha2` 0.11 for the hash check in `fetch`. CI actions updated to current major versions, with a release dry run that checks `SHA256SUMS` on pull requests that change the release workflow.
 
 ## [0.1.0] - 2026-12-17
 
