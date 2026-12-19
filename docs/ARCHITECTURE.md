@@ -12,8 +12,8 @@ shoal has three crates and one fixture:
 ## How a run works
 
 1. **Load the pool.** `--target` points at a compiled pool wasm. The harness registers it on a soroban-sdk 30 test host (`env.register(wasm_bytes, ())`). Old wasm, such as Comet built with soroban-sdk 20, runs unchanged, so a team never needs its original toolchain. Pool interfaces are declared with `#[contractclient]` traits, so the wasm is chosen at run time.
-2. **Pick the tokens.** For each subject (the nine zoo classes plus two real Stellar Asset Contracts, one with authorization revoke and one with clawback), the adapter sets up a pool with the subject and a plain SAC token, and seeds it with 10,000 of each.
-3. **Run a sequence.** A sequence is a list of `Action`s: swaps (including same-token swaps), deposits, withdrawals, donations, `skim`, resync, and issuer powers (rebase, block). `matrix` runs 9 fixed sequences; `fuzz` builds seeded random ones.
+2. **Pick the tokens.** For each subject (the zoo classes plus two real Stellar Asset Contracts, one with authorization revoke and one with clawback), the adapter sets up a pool with the subject and a plain SAC token, and seeds it with 10,000 of each.
+3. **Run a sequence.** A sequence is a list of `Action`s: swaps (including same-token swaps), deposits, withdrawals, donations, `skim`, resync, and issuer powers (rebase, block). `matrix` runs the fixed sequences; `fuzz` builds seeded random ones.
 4. **Check after every pool action**, before anything can resync the books:
    - I1 books: the gap between what the pool holds and what it recorded.
    - I2 product of reserves.

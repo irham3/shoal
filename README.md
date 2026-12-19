@@ -9,7 +9,7 @@
 [![release](https://img.shields.io/github/v/release/irham3/shoal)](https://github.com/irham3/shoal/releases)
 [![license](https://img.shields.io/badge/license-Apache--2.0-0B3C49)](LICENSE)
 
-Throw nine misbehaving tokens at your Soroban pool and see which invariant breaks, before an attacker does.
+Throw misbehaving tokens at your Soroban pool and see which invariant breaks, before an attacker does.
 
 shoal is a kit for AMM developers on Stellar: a zoo of SEP-41 tokens that misbehave on purpose, and a harness that runs your compiled pool against each of them and checks four invariants after every action. It runs locally in seconds and needs no deployment. The same tokens are on testnet for anyone who wants to try them against a live pool of their own.
 
@@ -76,7 +76,7 @@ flowchart LR
     F["shoal fetch<br/>(read-only RPC)"] -. deployed pool .-> W
     subgraph H["harness, soroban-sdk 30 test host"]
         A[adapter] --> S[sequences<br/>fixed and fuzzed]
-        Z["token zoo: 9 classes<br/>+ SAC revoke, SAC clawback"] --> S
+        Z["token zoo<br/>+ SAC revoke, SAC clawback"] --> S
         S --> I[invariants I1 to I4<br/>after every action]
         I --> C[classify]
     end
@@ -117,7 +117,7 @@ flowchart TD
 | Real | Simulated |
 |---|---|
 | The pool code: the compiled Comet and Soroswap wasm from their public repositories, and Curve's published test build, at pinned commits | The network: everything runs on the soroban-sdk test host, not a validator |
-| Two Stellar Asset Contracts, with authorization revoke and clawback | The nine zoo tokens: our own SEP-41 contract, which misbehaves on purpose |
+| Two Stellar Asset Contracts, with authorization revoke and clawback | The zoo tokens: our own SEP-41 contract, which misbehaves on purpose |
 | The testnet demo: our naive pool, really broken by one transaction on testnet | Prices: I3 values a trader's holdings at the pool's own spot price before the sequence |
 
 ## What it tests
@@ -153,7 +153,7 @@ Checked right after every pool action, before anything can resync the books:
 
 ### Sequences
 
-`matrix` runs nine fixed sequences per token: a swap round trip, same-token swaps, zero and negative amounts, a deposit and full withdrawal, a direct donation followed by a resync, a swap of more than the trader holds, an upward rebase followed by `skim`, a balance drop (rebase down, seizure or clawback), and a trader blocked by the issuer. `fuzz` plays random sequences from a seed and prints the seed, so any failure replays exactly.
+`matrix` runs a fixed set of sequences per token: a swap round trip, same-token swaps, zero and negative amounts, a deposit and full withdrawal, a direct donation followed by a resync, a swap of more than the trader holds, an upward rebase followed by `skim`, a balance drop (rebase down, seizure or clawback), and a trader blocked by the issuer. `fuzz` plays random sequences from a seed and prints the seed, so any failure replays exactly.
 
 ### Results labels
 

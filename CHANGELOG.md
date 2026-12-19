@@ -23,10 +23,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
-- Token zoo: one SEP-41 contract with nine misbehaving classes (fee on transfer, rebase up and down, balance liar, freezable, seizable, 0 and 18 decimals, transfer that returns quietly).
+- Token zoo: one SEP-41 contract with misbehaving classes (fee on transfer, rebase up and down, balance liar, freezable, seizable, 0 and 18 decimals, transfer that returns quietly).
 - Harness that loads a compiled pool wasm on a soroban-sdk 30 host and checks four invariants (books, product of reserves, trader value, liveness after resync) after every pool action.
 - Adapters for Balancer v1 style pools (Comet), Uniswap V2 style pairs (Soroswap) and our deliberately broken naive pool.
-- Nine fixed sequences, seeded fuzzing, and known-design entries with sources.
+- Fixed sequences, seeded fuzzing, and known-design entries with sources.
 - `shoal` CLI: `matrix`, `run`, `fuzz`, `zoo list`, `zoo mint` (testnet) and `fetch` (read-only RPC, hash-checked).
 - Testnet deployment of the zoo and the naive pool, with a live demo script.
 - Release workflow with macOS arm64 and Linux x86_64 binaries and `SHA256SUMS`.
