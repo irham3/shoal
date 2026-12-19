@@ -15,7 +15,7 @@ inputs:
     default: ""
   version:
     description: >-
-      Release tag to download (for example v0.1.0). Leave empty to build shoal
+      Release tag to download (for example v0.2.0). Leave empty to build shoal
       from the action's own source, which matches the action ref but takes a few minutes.
     required: false
     default: ""
