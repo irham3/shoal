@@ -48,7 +48,7 @@ jobs:
         uses: ./
         with:
           adapter: naive-pool
-          version: v0.1.0
+          version: v0.2.0
           report-dir: report-release
 
       - name: Check the release binary found the naive pool's bugs
