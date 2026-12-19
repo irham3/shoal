@@ -9,7 +9,7 @@
 [![release](https://img.shields.io/github/v/release/irham3/shoal)](https://github.com/irham3/shoal/releases)
 [![license](https://img.shields.io/badge/license-Apache--2.0-0B3C49)](LICENSE)
 
-Throw nine misbehaving tokens at your Soroban pool and see which invariant breaks, before an attacker does.
+Throw misbehaving tokens at your Soroban pool and see which invariant breaks, before an attacker does.
 
 shoal is a kit for AMM developers on Stellar: a zoo of SEP-41 tokens that misbehave on purpose, and a harness that runs your compiled pool against each of them and checks four invariants after every action. It runs locally in seconds and needs no deployment. The same tokens are on testnet for anyone who wants to try them against a live pool of their own.
 

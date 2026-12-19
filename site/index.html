@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>shoal: test your Soroban pool against misbehaving tokens</title>
-  <meta name="description" content="shoal runs a compiled Soroban AMM pool against nine misbehaving SEP-41 tokens and two real SAC behaviors, checks four invariants after every action, and groups what breaks by root cause. Open source, Rust, runs locally in seconds.">
+  <meta name="description" content="shoal runs a compiled Soroban AMM pool against misbehaving SEP-41 tokens and two real SAC behaviors, checks four invariants after every action, and groups what breaks by root cause. Open source, Rust, runs locally in seconds.">
   <link rel="canonical" href="https://irham3.github.io/shoal/">
   <meta name="theme-color" content="#F4F1EA">
   <link rel="icon" href="/shoal/favicon.ico" sizes="32x32">
@@ -13,7 +13,7 @@
   <link rel="manifest" href="/shoal/site.webmanifest">
   <meta property="og:type" content="website">
   <meta property="og:title" content="shoal: test your Soroban pool against misbehaving tokens">
-  <meta property="og:description" content="Nine hostile tokens, four invariants, one replay command per root cause. Run against the Comet build that was exploited, it reports the bug. Run against the fix, it passes.">
+  <meta property="og:description" content="Hostile tokens, four invariants, one replay command per root cause. Run against the Comet build that was exploited, it reports the bug. Run against the fix, it passes.">
   <meta property="og:url" content="https://irham3.github.io/shoal/">
   <meta property="og:image" content="https://irham3.github.io/shoal/og.png">
   <meta property="og:image:width" content="1200">
@@ -53,7 +53,7 @@
     <section class="hero" id="top">
       <div class="hero-text" data-enter>
         <h1>Test your Soroban pool against the tokens that break pools</h1>
-        <p class="lede">shoal loads your compiled pool, pairs it with nine misbehaving SEP-41 tokens and two real SAC behaviors, and checks its books after every swap, deposit and withdrawal. What breaks comes back grouped by root cause, each with one command that replays it.</p>
+        <p class="lede">shoal loads your compiled pool, pairs it with misbehaving SEP-41 tokens and two real SAC behaviors, and checks its books after every swap, deposit and withdrawal. What breaks comes back grouped by root cause, each with one command that replays it.</p>
         <div class="actions">
           <a class="button primary" href="#start">Run it in a minute</a>
           <a class="button quiet" href="https://github.com/irham3/shoal">Source on GitHub</a>
@@ -99,7 +99,7 @@
         <li><h3>Load the wasm you ship</h3><p>Any compiled pool, from any soroban-sdk version, runs on a soroban-sdk 30 test host. A deployed one can be fetched over read-only RPC first, with its code hash checked.</p></li>
         <li><h3>Seed it with a hostile token</h3><p>Fee on transfer, rebases up and down, a balance that lies, freeze, seizure, 0 and 18 decimals, a transfer that returns quietly, plus real SACs with revoke and clawback.</p></li>
         <li><h3>Check the books after every action</h3><p>I1 books, I2 product of reserves, I3 trader value, I4 liveness after a resync. The check runs before anything can sync the books and hide the step that broke them.</p></li>
-        <li><h3>Group by root cause</h3><p>A broken invariant with a sourced design reason is KNOWN-DESIGN. The rest are FAIL, grouped so one bug across nine tokens reads as one finding.</p></li>
+        <li><h3>Group by root cause</h3><p>A broken invariant with a sourced design reason is KNOWN-DESIGN. The rest are FAIL, grouped so one bug across many tokens reads as one finding.</p></li>
       </ol>
     </section>
 
