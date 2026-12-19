@@ -4,13 +4,20 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
 ### Added
 
 - `--layout` on `matrix`, `run` and `fuzz`: 50/50, 80/20 or three tokens at equal weight. Comet runs in all three; Soroswap and the naive pool refuse unequal layouts with a usage error.
 - I2 compares the weighted product of the reserves and I3 prices tokens at the weighted spot price. Equal weights give the old results.
 - Reports group rows by root cause, with per-row detail behind `--verbose`.
 - A composite GitHub Action (`action.yml`) and a project site.
+- Security policy, contributing guide, code of conduct, issue and PR templates, and the shoal mark.
 - `curve-stableswap` adapter for Curve StableSwap pools of two or three tokens, deployed through Curve's factory and tested from Curve's published test wasm. For these pools I2 checks that a swap does not lower the virtual price.
+
+### Changed
+
+- `sha2` 0.11 for the hash check in `fetch`. CI actions updated to current major versions, with a release dry run that checks `SHA256SUMS` on every pull request.
 
 ## [0.1.0] - 2026-12-17
 
@@ -24,5 +31,6 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Testnet deployment of the zoo and the naive pool, with a live demo script.
 - Release workflow with macOS arm64 and Linux x86_64 binaries and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/irham3/shoal/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/irham3/shoal/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/irham3/shoal/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/irham3/shoal/releases/tag/v0.1.0
