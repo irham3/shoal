@@ -7,7 +7,7 @@ Compiled from third-party code. Shoal ships the compiled wasm only, no source.
 - Crate: `contracts/pair` (soroban-sdk 20). It imports the token wasm at compile time, so `contracts/token` is built first.
 - Toolchain: Rust 1.76.0, target `wasm32-unknown-unknown`.
 - Build: `cd contracts/token && cargo build --target wasm32-unknown-unknown --release`, then the same in `contracts/pair`. Output `contracts/pair/target/wasm32-unknown-unknown/release/soroswap_pair.wasm`.
-- Rebuild with `scripts/build-targets.sh`.
+- Rebuild with `scripts/build-targets.sh`. A rebuild may not match the hash below byte for byte; the matrix result is the same.
 
 | File | Commit | Date | sha256 |
 |---|---|---|---|
