@@ -267,27 +267,39 @@ fn explain(row: &Row) -> &str {
     }
 }
 
+fn group_text(group: &Group) -> String {
+    let first = group.representative();
+    let mut out = format!("{:<12} {}\n", group.status.label(), group.title());
+    if group.status == Status::KnownDesign {
+        out.push_str(&format!(
+            "{:13}sequences: {}\n",
+            "",
+            group.sequences.join(", ")
+        ));
+    } else {
+        out.push_str(&format!("{:13}classes: {}\n", "", group.classes.join(", ")));
+    }
+    out.push_str(&format!("{:13}{}\n", "", explain(first)));
+    if group.status == Status::Fail {
+        out.push_str(&format!("{:13}repro: {}\n", "", first.repro));
+    }
+    out
+}
+
+/// Only the FAIL root causes and the summary line.
+pub fn failures(rows: &[Row]) -> String {
+    let fails: String = groups(rows)
+        .iter()
+        .filter(|g| g.status == Status::Fail)
+        .map(group_text)
+        .collect();
+    format!("{fails}{}\n", summary(rows))
+}
+
 /// Terminal output. By default one block per root cause; with `verbose`,
 /// one line per non-PASS row as well.
 pub fn text(rows: &[Row], verbose: bool) -> String {
-    let mut out = String::new();
-    for group in groups(rows) {
-        let first = group.representative();
-        out.push_str(&format!("{:<12} {}\n", group.status.label(), group.title()));
-        if group.status == Status::KnownDesign {
-            out.push_str(&format!(
-                "{:13}sequences: {}\n",
-                "",
-                group.sequences.join(", ")
-            ));
-        } else {
-            out.push_str(&format!("{:13}classes: {}\n", "", group.classes.join(", ")));
-        }
-        out.push_str(&format!("{:13}{}\n", "", explain(first)));
-        if group.status == Status::Fail {
-            out.push_str(&format!("{:13}repro: {}\n", "", first.repro));
-        }
-    }
+    let mut out: String = groups(rows).iter().map(group_text).collect();
     if verbose {
         out.push_str("\nall non-PASS rows:\n");
         for r in rows.iter().filter(|r| r.status != Status::Pass) {
