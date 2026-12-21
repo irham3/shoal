@@ -7,6 +7,10 @@ export function WetSandFilter() {
         <feDisplacementMap in="SourceGraphic" in2="noise" scale="64" xChannelSelector="R" yChannelSelector="G" />
         <feGaussianBlur stdDeviation="0.7" />
       </filter>
+      <filter id="washed-island" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.011" numOctaves="2" seed="4" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="38" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
     </svg>
   );
 }

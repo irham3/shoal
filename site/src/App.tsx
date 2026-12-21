@@ -10,7 +10,6 @@ import type { Sea } from "./sea";
 import { Nav } from "./sections/Nav";
 import { Hero } from "./sections/Hero";
 import { Checks } from "./sections/Checks";
-import { Losses } from "./sections/Losses";
 import { Gauge } from "./sections/Gauge";
 import { Tokens } from "./sections/Tokens";
 import { Shore } from "./sections/Shore";
@@ -99,7 +98,7 @@ export function App() {
       const leg = (trigger: string, start: string, end: string, from: object, to: object) =>
         gsap.fromTo(sea, from, { ...to, ease: "none", immediateRender: false, scrollTrigger: { trigger, start, end, scrub: true } });
       leg("#checks", "top 70%", "top top", { formation: 0, deep: 0, pale: 0 }, { formation: 1, deep: 0.36, pale: 1 });
-      leg("#losses", "top 95%", "top 30%", { formation: 1, far: 0 }, { formation: 0, far: 0.82 });
+      leg("#tokens", "top 95%", "top 30%", { formation: 1, far: 0 }, { formation: 0, far: 0.82 });
       leg("#start", "top 140%", "top 60%", { deep: 0.36, pale: 1, far: 0.82 }, { deep: 0.05, pale: 0.25, far: 0.45 });
     },
     { dependencies: [sea], scope: page },
@@ -118,9 +117,8 @@ export function App() {
             <main id="main">
               <Hero sea={sea} />
               <Checks sea={sea} />
-              <Losses />
-              <Gauge />
               <Tokens />
+              <Gauge />
               <Shore />
             </main>
           </div>

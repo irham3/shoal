@@ -8,10 +8,11 @@ const HIGH = 10070;
 const TX = "9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb";
 const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const height = (v: number) => (1 - (v - LOW) / (HIGH - LOW)) * 100;
+const OLYMPIX = "https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it";
 const STEPS = [
-  { figure: "10,000", text: "The pool holds 10,000 of token B, and its books say the same." },
-  { figure: "+50", text: "Someone swaps token B for token B. The tokens arrive and the first write to the books is right." },
-  { figure: "\u221249.60", text: "The output leaves, but that second write to the books starts from the old number. It wipes out the 50 that just arrived." },
+  { figure: "10,000", text: "Pool and books agree." },
+  { figure: "+50", text: "Someone swaps a token for itself. 50 arrive." },
+  { figure: "\u221249.60", text: "The payout leaves, and the books forget the 50." },
 ];
 
 export function Gauge() {
@@ -48,11 +49,14 @@ export function Gauge() {
     <section className="gauge" id="gap" ref={scope} aria-labelledby="gauge-h">
       <div className="gauge-pin">
         <div className="gauge-copy" data-calm>
-          <h2 id="gauge-h">One swap, and 50 tokens fall off the books</h2>
+          <h2 id="gauge-h">This bug drained 717,518.92 USDC</h2>
           <ol>
             {STEPS.map((s, i) => <li key={s.figure} data-on={step === i}><b>{s.figure}</b><p>{s.text}</p></li>)}
           </ol>
-          <a href={`https://stellar.expert/explorer/testnet/tx/${TX}`}>We ran it on testnet with our own pool <ArrowUpRightIcon weight="bold" aria-hidden="true" /></a>
+          <p className="gauge-links">
+            <a href={OLYMPIX}>The Comet exploit <ArrowUpRightIcon weight="bold" aria-hidden="true" /></a>
+            <a href={`https://stellar.expert/explorer/testnet/tx/${TX}`}>Our replay on testnet, pictured here <ArrowUpRightIcon weight="bold" aria-hidden="true" /></a>
+          </p>
         </div>
         <div className="staff-wrap" data-calm>
           <div className="staff" role="img" aria-label="Tide staff. After the swap the pool holds 10,000.40 tokens and its books say 9,950.40, a gap of 50.">

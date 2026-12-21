@@ -3,6 +3,8 @@ import data from "virtual:reports";
 export const REPO = "https://github.com/irham3/shoal";
 export const HOME = "/";
 export const DOCS = "/docs";
+export const INSTALL = "curl -fsSL https://shoal-soroban.vercel.app/install.sh | sh";
+export const SOURCE = "git clone https://github.com/irham3/shoal && cd shoal\ncargo run -p shoal-cli -- demo";
 
 export const TOKENS = [
   { id: "fee_on_transfer", name: "Fee on transfer", text: "Burns 1% of every transfer, so the pool receives less than the amount named." },

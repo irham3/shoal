@@ -3,6 +3,9 @@
   "framework": "vite",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/install.sh", "destination": "https://github.com/irham3/shoal/releases/latest/download/install.sh", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)",

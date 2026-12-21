@@ -10,6 +10,10 @@
   .hero-title { visibility: visible; }
   .checks, .gauge { height: auto; }
   .checks-pin, .gauge-pin { position: static; height: auto; grid-template-columns: 1fr; }
-  .token-words, .slate, .shells i { opacity: 1 !important; transform: none !important; }
+  .token-words, .slate { opacity: 1 !important; transform: none !important; }
+  .gauge ol { display: grid; min-height: 0; }
+  .gauge li { position: static; opacity: 1; }
+  /* The first scene ends with one coin lost. */
+  @media (scripting: none) { .crossing .c:nth-child(102) { visibility: hidden; } }
   .shore { background: #ecd9ac; }
 }
