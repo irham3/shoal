@@ -1,0 +1,15 @@
+/* The page without its water: loaded when JavaScript is off or WebGL is missing.
+   Nested under :root so it wins over the main stylesheet in either order. */
+:root {
+  background: #0a4a57;
+  &:has(.docs) { background: #eadcb9; }
+  .sea, .tank, .pools, .tally, .staff-wrap, .rogue-tag, .icon-button { display: none; }
+  .nav[data-ink] { position: absolute; color: #f6faf5; }
+  .word { display: grid; align-items: center; aspect-ratio: auto; }
+  .word::before { content: "shoal"; font: 400 clamp(90px, 31vw, 520px)/1 "Dela Gothic One", sans-serif; letter-spacing: -.05em; color: #f0e2bf; }
+  .hero-title { visibility: visible; }
+  .checks, .gauge { height: auto; }
+  .checks-pin, .gauge-pin { position: static; height: auto; grid-template-columns: 1fr; }
+  .token-words, .slate, .shells i { opacity: 1 !important; transform: none !important; }
+  .shore { background: #ecd9ac; }
+}
