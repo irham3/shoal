@@ -44,6 +44,16 @@ pub struct Row {
     pub repro: String,
 }
 
+/// How this process was started, for commands a reader can paste. Cargo sets
+/// `CARGO` for `cargo run`; a prebuilt or installed binary runs as `shoal`.
+fn launcher() -> &'static str {
+    if std::env::var_os("CARGO").is_some() {
+        "cargo run -p shoal-cli --"
+    } else {
+        "shoal"
+    }
+}
+
 /// The command that replays one outcome. `--layout` appears only when it is
 /// not the default.
 pub fn repro(
@@ -53,12 +63,14 @@ pub fn repro(
     subject: &str,
     sequence: &str,
 ) -> String {
-    let mut cmd = String::from("cargo run -p shoal-cli --");
+    let mut cmd = String::from(launcher());
     match parse_fuzz_name(sequence) {
         Some((seed, steps)) => cmd.push_str(&format!(" fuzz --seed {seed} --steps {steps}")),
         None => cmd.push_str(&format!(" run --sequence {sequence}")),
     }
-    if !target.is_empty() {
+    if target.contains(char::is_whitespace) {
+        cmd.push_str(&format!(" --target \"{target}\""));
+    } else if !target.is_empty() {
         cmd.push_str(&format!(" --target {target}"));
     }
     cmd.push_str(&format!(" --adapter {}", kind.name()));
