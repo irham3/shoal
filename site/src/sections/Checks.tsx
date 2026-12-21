@@ -10,10 +10,9 @@ import data from "virtual:reports";
 import type { Sea } from "../sea";
 import { COLUMN_HEADS, describe, INVARIANTS, TOKENS } from "../words";
 
-const PHASES = [
-  { title: "Every fish is one check", text: "One token behavior, one sequence of calls, one rule that must still hold. shoal runs 288 of them on each pool." },
-  { title: "Nine turn around", text: "This is the Comet build that was exploited on 2026-08-25. All nine failures sit in one column, so shoal reports one bug." },
-  { title: "The fix swims straight", text: "Same 288 checks on the patched build. Nothing fails, and 8 known design limits come with their source." },
+const STORIES = [
+  { title: "Nine checks fail. It is one bug.", text: "This Comet build was exploited in August 2026. Every red fish sits in the same column." },
+  { title: "The fix swims straight", text: "Same 288 checks on the patched build. Nothing fails." },
 ];
 const VERDICTS = ["Pass", "Fail", "Known design"];
 const slotAt = (row: number, col: number) => data.slots.findIndex((s) => s[0] === row && s[1] === col);
@@ -38,23 +37,12 @@ function Detail({ pool, fish }: { pool: number; fish: number }) {
 
 export function Checks({ sea }: { sea: Sea | null }) {
   const scope = useRef<HTMLElement>(null);
-  const [phase, setPhase] = useState(0);
+  const [judged, setJudged] = useState(false);
   const [pool, setPool] = useState(0);
   const [fish, setFish] = useState(FIRST);
-  const judged = phase > 0;
 
-  useGSAP(
-    () => {
-      ScrollTrigger.create({
-        trigger: scope.current,
-        start: "top top",
-        end: "bottom bottom",
-        onUpdate: ({ progress }) => setPhase(progress < 0.2 ? 0 : progress < 0.6 ? 1 : 2),
-      });
-    },
-    { scope },
-  );
-  useEffect(() => setPool(phase === 2 ? 1 : 0), [phase]);
+  // The verdicts show once the school has lined up, then stay.
+  useGSAP(() => void ScrollTrigger.create({ trigger: scope.current, start: "top 45%", once: true, onEnter: () => setJudged(true) }), { scope });
   useEffect(() => sea?.setPool(pool, judged), [sea, pool, judged]);
   useEffect(() => sea?.select(judged ? fish : -1), [sea, fish, judged]);
 
@@ -71,9 +59,8 @@ export function Checks({ sea }: { sea: Sea | null }) {
     if (next >= 0) setFish(next);
   };
 
-  const { summary } = data.pools[pool];
-  const custom = judged && pool !== (phase === 2 ? 1 : 0);
-  const words = custom ? { title: data.pools[pool].name, text: `${data.pools[pool].note}. ${verdictLine(pool)}` } : PHASES[phase];
+  const { name, note, summary } = data.pools[pool];
+  const story = STORIES[pool] ?? { title: name, text: `${note}. ${verdictLine(pool)}` };
   const [row, col] = data.slots[fish];
 
   return (
@@ -81,16 +68,16 @@ export function Checks({ sea }: { sea: Sea | null }) {
       <div className="checks-pin">
         <div className="checks-copy">
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={words.title} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
-              <h2 id="checks-h">{words.title}</h2>
-              <p>{words.text}</p>
+            <motion.div key={story.title} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
+              <h2 id="checks-h">{story.title}</h2>
+              <p>{story.text}</p>
             </motion.div>
           </AnimatePresence>
-          <Tabs value={judged ? String(pool) : ""} onValueChange={(v) => judged && setPool(Number(v))} orientation="vertical" className="pools" data-ready={judged}>
+          <Tabs value={String(pool)} onValueChange={(v) => setPool(Number(v))} orientation="vertical" className="pools">
             <TabsList aria-label="Pool" className="pools-list">
               {data.pools.map((p, i) => (
-                <TabsTrigger key={p.id} value={String(i)} className="pool" disabled={!judged}>
-                  {judged && pool === i && <Fish group="pool" bad={p.summary.fail > 0} />}
+                <TabsTrigger key={p.id} value={String(i)} className="pool">
+                  {pool === i && <Fish group="pool" bad={p.summary.fail > 0} />}
                   <span className="pool-name">{p.name}</span>
                   <span className="pool-fails" data-bad={p.summary.fail > 0}>{p.summary.fail ? `${p.summary.fail} fail` : "clean"}</span>
                 </TabsTrigger>
@@ -98,9 +85,9 @@ export function Checks({ sea }: { sea: Sea | null }) {
             </TabsList>
           </Tabs>
           <dl className="tally">
-            <div><dt>pass</dt><dd><NumberFlow value={judged ? summary.pass : 288} /></dd></div>
-            <div data-tone="fail"><dt>fail</dt><dd><NumberFlow value={judged ? summary.fail : 0} /></dd></div>
-            <div data-tone="known"><dt>known design</dt><dd><NumberFlow value={judged ? summary.known_design : 0} /></dd></div>
+            <div><dt>pass</dt><dd><NumberFlow value={summary.pass} /></dd></div>
+            <div data-tone="fail"><dt>fail</dt><dd><NumberFlow value={summary.fail} /></dd></div>
+            <div data-tone="known"><dt>known design</dt><dd><NumberFlow value={summary.known_design} /></dd></div>
           </dl>
         </div>
         <div className="tank">
@@ -113,7 +100,7 @@ export function Checks({ sea }: { sea: Sea | null }) {
             {TOKENS.map((t, i) => <span key={t.id} data-on={judged && row === i}>{t.name}</span>)}
           </div>
           <div className="grid" data-grid role="group" tabIndex={0} aria-label="288 checks, 11 token behaviors by 7 groups of sequences. Use the arrow keys to read one." onPointerMove={point} onPointerDown={point} onKeyDown={steer} />
-          {judged ? <Detail pool={pool} fish={fish} /> : <p className="detail hint">Rows are tokens, columns are call sequences. Keep scrolling to run them on a pool that lost money.</p>}
+          <Detail pool={pool} fish={fish} />
         </div>
       </div>
     </section>
@@ -122,7 +109,7 @@ export function Checks({ sea }: { sea: Sea | null }) {
 
 function verdictLine(pool: number) {
   const { fail, fail_root_causes: causes, known_design: known } = data.pools[pool].summary;
-  if (fail) return `${fail} checks fail, from ${causes} separate bugs.`;
-  return `Nothing fails. ${known} checks hit a design limit the authors already document.`;
+  if (fail) return `${fail} of 288 checks fail, from ${causes} ${causes === 1 ? "bug" : "bugs"}.`;
+  return `Nothing fails. ${known} checks hit a documented design limit.`;
 }
 

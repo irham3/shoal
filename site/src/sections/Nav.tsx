@@ -35,9 +35,9 @@ export function Nav({ still, onStill }: { still: boolean; onStill: (still: boole
       <a className="brand" href="#top" aria-label="shoal, top of page"><Mark /><span>shoal</span></a>
       <nav aria-label="Sections">
         <a href="#checks">Checks</a>
-        <a href="#losses">Losses</a>
         <a href="#tokens">Tokens</a>
-        <a href="#start">Run it</a>
+        <a href="#gap">The bug</a>
+        <a href="#start">Your pool</a>
         <a href={DOCS}>Docs</a>
       </nav>
       <Tooltip>
