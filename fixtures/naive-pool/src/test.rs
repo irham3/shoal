@@ -28,5 +28,5 @@ fn same_token_swap_loses_books() {
     pool.swap(&user, &b, &b, &5_000, &0);
     let (_, rb) = pool.reserves();
     let held = token::TokenClient::new(&env, &b).balance(&pool.address);
-    assert_eq!(held - rb, 5_000, "books drop by the amount paid in");
+    assert_eq!(held - rb, 5_000, "the books miss the amount paid in");
 }

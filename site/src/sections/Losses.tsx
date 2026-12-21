@@ -22,7 +22,7 @@ export function Losses() {
         <p className="sum" data-calm>717,518.92</p>
         <div className="story" data-calm>
           <h3>USDC, Comet BLND-USDC pool, <time>2026-08-25</time></h3>
-          <p>The pool accepted a swap with the same token in and out. Its second write to the books overwrote the first, so the books fell while the tokens stayed.</p>
+          <p>The pool accepted a swap with the same token in and out. Its second write to the books overwrote the first, so the books lost the tokens paid in.</p>
           <a href="https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it">Olympix write-up <ArrowUpRightIcon weight="bold" aria-hidden="true" /></a>
         </div>
       </article>

@@ -21,12 +21,14 @@ const USAGE: &str = "\
 shoal: throw misbehaving tokens at a Soroban pool and see which invariant breaks
 
 USAGE:
+  shoal demo   run the exploited Comet build and its fix, from a clone of the repository
   shoal matrix --adapter <name> [--target <pool.wasm>] [--layout <layout>] [--md <file>] [--json <file>]
   shoal run    --adapter <name> [--target <pool.wasm>] [--layout <layout>] --class <class> --sequence <name>
   shoal fuzz   --adapter <name> [--target <pool.wasm>] [--layout <layout>] [--class <class>|all] [--seed N] [--steps N] [--runs N]
   shoal zoo list
   shoal zoo mint --class <class> --to <G... or C...> [--amount <whole tokens>]
                  [--network testnet] [--source <stellar identity>] [--deployments <file>]
+  shoal help | version
   shoal fetch <C... contract id> [--network testnet|mainnet] [--rpc-url <https://...>]
               read-only: saves the wasm to targets/fetched/ after checking its on-chain hash.
               Use it only on contracts you own or are authorized to test.
@@ -36,21 +38,49 @@ StableSwap, deployed through Curve's factory), naive-pool (our broken fixture; -
 optional and defaults to the built-in copy).
 
 Layouts: 50/50 (default), 80/20 and 3x33 (three tokens, equal weights). Only
-balancer-v1 takes weights; balancer-v1 and curve-stableswap take a third token. The 50/50 pool tests the token against a
-plain token; the others put it last and swap it against token 0.
+balancer-v1 takes weights; balancer-v1 and curve-stableswap take a third token. The
+50/50 pool tests the token against a plain token; the others put it last and swap it
+against token 0.
 
 Reports group non-PASS rows by root cause. Add --verbose to matrix, run or fuzz
 to list every row as well.
 
 Exit codes: 0 no FAIL rows, 1 at least one FAIL row, 2 usage or setup error.";
 
+/// The two Comet builds `shoal demo` compares, and whether each should FAIL.
+const DEMO: [(&str, &str, bool); 2] = [
+    (
+        "Comet ef4cbfad, the build exploited on 2026-08-25",
+        "targets/comet-ef4cbfad.wasm",
+        true,
+    ),
+    (
+        "Comet d2fa3a4b, the fix",
+        "targets/comet-d2fa3a4b.wasm",
+        false,
+    ),
+];
+
 fn main() -> ExitCode {
-    let args = match Args::parse(std::env::args().skip(1)) {
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    if raw.iter().any(|word| word == "--help" || word == "-h") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    if matches!(
+        raw.first().map(String::as_str),
+        Some("version" | "--version" | "-V")
+    ) {
+        println!("shoal {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
+    let args = match Args::parse(raw) {
         Ok(args) => args,
         Err(e) => return usage_error(&e),
     };
     let command: Vec<&str> = args.command.iter().map(String::as_str).collect();
     let result = match command.as_slice() {
+        ["demo"] => demo(&args),
         ["matrix"] => matrix(&args),
         ["run"] => run_one(&args),
         ["fuzz"] => fuzz(&args),
@@ -70,7 +100,7 @@ fn main() -> ExitCode {
 }
 
 fn usage_error(message: &str) -> ExitCode {
-    eprintln!("error: {message}\n\n{USAGE}");
+    eprintln!("error: {message}\nRun `shoal help` for the commands and options.");
     ExitCode::from(2)
 }
 
@@ -100,11 +130,7 @@ fn target(args: &Args) -> Result<Target, String> {
     let wasm = if path.is_empty() {
         Vec::new()
     } else {
-        let bytes = fs::read(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
-        if !bytes.starts_with(b"\0asm") {
-            return Err(format!("{path} is not a wasm file"));
-        }
-        bytes
+        read_wasm(&path)?
     };
     let layout = match args.get("layout") {
         None => Layout::default(),
@@ -124,6 +150,14 @@ fn target(args: &Args) -> Result<Target, String> {
         path,
         wasm,
     })
+}
+
+fn read_wasm(path: &str) -> Result<Vec<u8>, String> {
+    let bytes = fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    if !bytes.starts_with(b"\0asm") {
+        return Err(format!("{path} is not a wasm file"));
+    }
+    Ok(bytes)
 }
 
 fn subjects(args: &Args) -> Result<Vec<Subject>, String> {
@@ -174,6 +208,34 @@ fn run_all(t: &Target, subjects: &[Subject], sequences: &[Sequence]) -> Vec<Outc
             })
         })
         .collect()
+}
+
+/// Runs the matrix on both builds in `DEMO`. Succeeds only when the exploited
+/// build fails and the fixed one does not.
+fn demo(args: &Args) -> Result<ExitCode, String> {
+    args.only(&[])?;
+    let mut as_expected = true;
+    for (title, path, should_fail) in DEMO {
+        let wasm = read_wasm(path)
+            .map_err(|e| format!("{e}. Run the demo from the root of a shoal clone"))?;
+        let t = Target {
+            kind: AdapterKind::BalancerV1,
+            layout: Layout::default(),
+            path: path.to_string(),
+            wasm,
+        };
+        println!("{title}\n");
+        let rows = rows_for(&t, &run_all(&t, &Subject::all(), &fixed_sequences()));
+        println!("{}", report::failures(&rows));
+        as_expected &= (report::count(&rows, Status::Fail) > 0) == should_fail;
+    }
+    if as_expected {
+        println!("shoal reports the bug in the exploited build and none in the fix.");
+        Ok(ExitCode::SUCCESS)
+    } else {
+        eprintln!("error: the result differs from the published one, see docs/results.md");
+        Ok(ExitCode::from(1))
+    }
 }
 
 fn matrix(args: &Args) -> Result<ExitCode, String> {
@@ -247,13 +309,11 @@ fn fuzz(args: &Args) -> Result<ExitCode, String> {
     let seed: u64 = args.number("seed", 1)?;
     let steps: usize = args.number("steps", 40)?;
     let runs: u64 = args.number("runs", 1)?;
-    println!(
-        "fuzz: seeds {seed}..{} with {steps} steps each",
-        seed + runs
-    );
-    let sequences: Vec<Sequence> = (seed..seed + runs)
-        .map(|s| fuzz_sequence(s, steps))
-        .collect();
+    let end = seed
+        .checked_add(runs)
+        .ok_or("--seed plus --runs is too large")?;
+    println!("fuzz: seeds {seed}..{end} with {steps} steps each");
+    let sequences: Vec<Sequence> = (seed..end).map(|s| fuzz_sequence(s, steps)).collect();
     let rows = rows_for(&t, &run_all(&t, &subjects(args)?, &sequences));
     print!("{}", report::text(&rows, args.flag("verbose")));
     Ok(exit_for(&rows))

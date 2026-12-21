@@ -4,6 +4,20 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- `shoal demo` runs the exploited Comet build and its fix with one command.
+- `shoal version`, and `--help` and `--version` as flags.
+
+### Changed
+
+- A usage error prints the error and points to `shoal help` instead of printing the whole help text.
+
+### Fixed
+
+- `fuzz` with a `--seed` near the 64-bit limit is a usage error instead of a panic.
+- The docs say what the same-token bug does to the books: they miss the tokens paid in.
+
 ## [0.2.1] - 2026-12-19
 
 ### Fixed

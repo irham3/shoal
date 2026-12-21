@@ -1,8 +1,3 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.svg">
-  <img alt="shoal: misbehaving tokens versus your Soroban pool" src="assets/brand/banner.svg" width="100%">
-</picture>
-
 # shoal
 
 [![ci](https://github.com/irham3/shoal/actions/workflows/ci.yml/badge.svg)](https://github.com/irham3/shoal/actions/workflows/ci.yml)
@@ -11,64 +6,137 @@
 
 Throw misbehaving tokens at your Soroban pool and see which invariant breaks, before an attacker does.
 
-See the checks run on [the website](https://shoal-soroban.vercel.app/), or read [the docs](https://shoal-soroban.vercel.app/docs).
+**[Website](https://shoal-soroban.vercel.app/)** | **[Docs](https://shoal-soroban.vercel.app/docs)** | **[Swap that breaks a pool on testnet](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb)** | **[Results](docs/results.md)**
 
-shoal is a kit for AMM developers on Stellar: a zoo of SEP-41 tokens that misbehave on purpose, and a harness that runs your compiled pool against each of them and checks four invariants after every action. It runs locally in seconds and needs no deployment. The same tokens are on testnet for anyone who wants to try them against a live pool of their own.
+**What it does.** shoal loads your compiled pool, pairs it with 11 kinds of misbehaving SEP-41 token, and checks four invariants after every action. Each bug comes back once, with a command that replays it.
+
+**Who it is for.** Teams that build AMM pools on Stellar and want this check on every pull request, and auditors who want a repeatable first pass on a pool's token handling.
+
+[![The 288 checks on the Comet build that was exploited: nine fail, all of them in the same-token swap column](assets/readme/checks.jpg)](https://shoal-soroban.vercel.app/#checks)
+
+*The [website](https://shoal-soroban.vercel.app/) draws every check as a fish. This is the Comet build that was exploited: the nine red ones are one bug.*
+
+## How to run
+
+You need git and Rust ([rustup](https://rustup.rs)). There are no environment variables, keys or accounts to set up.
+
+```bash
+git clone https://github.com/irham3/shoal && cd shoal
+cargo run -p shoal-cli -- demo
+```
+
+The first build takes a few minutes. The demo itself takes seconds and runs offline. It tests the Comet pool code that was exploited in August 2026, then the fixed code:
+
+```
+Comet ef4cbfad, the build exploited on 2026-08-25
+
+FAIL         same_token_swap I1 (same-token swap), 9 token classes
+             classes: rebase_up, rebase_down, balance_liar, freezable, seizable, decimals_0, decimals_18, sac_revoke, sac_clawback
+             step 1: swap 100 Subject->Subject: held minus recorded went from [0, 0] to [1000000000, 0]
+             repro: cargo run -p shoal-cli -- run --sequence same_token_swap --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --class rebase_up
+288 checks: 269 PASS, 9 FAIL rows in 1 root cause, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
+
+Comet d2fa3a4b, the fix
+
+288 checks: 280 PASS, 0 FAIL, 8 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
+
+shoal reports the bug in the exploited build and none in the fix.
+```
+
+### Test your own pool
+
+```bash
+cargo run -p shoal-cli -- matrix --adapter balancer-v1 --target path/to/your_pool.wasm --md report.md --json report.json
+```
+
+`--target` takes any compiled pool wasm, including one built with an old soroban-sdk, so you never need the pool's original toolchain. `--adapter` names the pool's interface: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair), `curve-stableswap` (Curve) or `naive-pool` (our broken fixture). A pool with another interface needs a new adapter, which is one file; `crates/harness/src/univ2.rs` is the shortest one for a real pool.
+
+The exit code is 0 with no FAIL, 1 with at least one, and 2 for a usage error or a run that checked nothing.
+
+### Other commands
+
+```bash
+# random sequences from a seed, which replay exactly
+cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
+
+# test a pool that is already deployed: fetch its wasm, then run it
+cargo run -p shoal-cli -- fetch CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH
+cargo run -p shoal-cli -- matrix --adapter naive-pool --target targets/fetched/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH.wasm
+
+# the test suite
+cargo test --workspace
+```
+
+`fetch` reads the contract and its code over RPC and checks the code against its on-chain hash. It never signs or sends a transaction. Testnet uses the public SDF RPC; mainnet needs `--rpc-url`. Use it only on contracts you own or are authorized to test, and report what you find to the pool's team privately.
+
+Prebuilt binaries for Linux x86_64 and macOS arm64 are on the [releases page](https://github.com/irham3/shoal/releases), with checksums. They run the same commands without Rust, except `demo`, which comes with the next release.
+
+## On testnet
+
+Everything here was deployed by this project, and [`deployments/testnet.json`](deployments/testnet.json) lists it all.
+
+| What | On stellar.expert |
+|---|---|
+| Our naive pool, broken on purpose | [`CCP5NJYV…NI3IYKH`](https://stellar.expert/explorer/testnet/contract/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH) |
+| The same-token swap that breaks its books | [`9847b9df…2ffb`](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb) |
+| Nine misbehaving tokens, one per class | listed below |
+
+`scripts/live-demo.sh` makes that swap again and prints the books before and after. It needs the stellar CLI, and creates and funds a throwaway testnet identity. The run behind the transaction above:
+
+```
+before  books(B)=100000000000  held(B)=100000000000  held-books=0
+after   books(B)=99503972697  held(B)=100003972697  held-books=500000000
+```
+
+The swap paid in 50 tokens and paid out 49.6, so the balance rose by 0.4. The books fell by 49.6, because the second write wiped out the 50 that had just arrived. That is the 50-token gap.
+
+Anyone can mint the misbehaving tokens to try them against a testnet pool of their own:
+
+```bash
+cargo run -p shoal-cli -- zoo mint --class fee_on_transfer --to <your G... or C... address> --amount 1000 --source <your stellar identity>
+```
+
+<details>
+<summary>All ten contract IDs</summary>
+
+| Contract | Testnet ID |
+|---|---|
+| zoo `fee_on_transfer` | [`CDNV4ZSYYLBISMAVG7KHR6PAMMHTAV4LH72JVXA3RKSJGGNIFBZB2P4B`](https://stellar.expert/explorer/testnet/contract/CDNV4ZSYYLBISMAVG7KHR6PAMMHTAV4LH72JVXA3RKSJGGNIFBZB2P4B) |
+| zoo `rebase_up` | [`CBFNM3YZL6TS4X5FFZ5XQYS6W76FNL6I26Q4RAGK6VOL5TZXH2QEQI4O`](https://stellar.expert/explorer/testnet/contract/CBFNM3YZL6TS4X5FFZ5XQYS6W76FNL6I26Q4RAGK6VOL5TZXH2QEQI4O) |
+| zoo `rebase_down` | [`CD72HM7JRAGQF2SLQCJLQKEVDRJSPTHGPJCYDOBG7R6DORTZ5CDRU2WG`](https://stellar.expert/explorer/testnet/contract/CD72HM7JRAGQF2SLQCJLQKEVDRJSPTHGPJCYDOBG7R6DORTZ5CDRU2WG) |
+| zoo `balance_liar` | [`CDRRPTRGJWQGPSUG56WC6P3ARX3ODH2UZJIGJR6HCCPH3LRYPMORB77A`](https://stellar.expert/explorer/testnet/contract/CDRRPTRGJWQGPSUG56WC6P3ARX3ODH2UZJIGJR6HCCPH3LRYPMORB77A) |
+| zoo `freezable` | [`CCXIOQTI4JJUC3THPDIUNKHUHIWT44XT5ETJPBFZDSEAV7KC32MD26SV`](https://stellar.expert/explorer/testnet/contract/CCXIOQTI4JJUC3THPDIUNKHUHIWT44XT5ETJPBFZDSEAV7KC32MD26SV) |
+| zoo `seizable` | [`CBIAHXBV5CVXYYIZXM47NTWMGWV67ONYYZ6MTBHTIDIOBOHE2LKBGCAR`](https://stellar.expert/explorer/testnet/contract/CBIAHXBV5CVXYYIZXM47NTWMGWV67ONYYZ6MTBHTIDIOBOHE2LKBGCAR) |
+| zoo `decimals_0` | [`CCNFQW5WOIIPTQKS7VHGMZ2IPMYYUHDULWMNDEJCT5OG2U44BZD6ZR5I`](https://stellar.expert/explorer/testnet/contract/CCNFQW5WOIIPTQKS7VHGMZ2IPMYYUHDULWMNDEJCT5OG2U44BZD6ZR5I) |
+| zoo `decimals_18` | [`CB42H2CPKJU4SGHVS26J22USGOW5H77J735BJLKZQZ6BFX7UO6ZUV2F3`](https://stellar.expert/explorer/testnet/contract/CB42H2CPKJU4SGHVS26J22USGOW5H77J735BJLKZQZ6BFX7UO6ZUV2F3) |
+| zoo `transfer_returns_quietly` | [`CDWB3SN3T6HFEY6LSWDYTB3XRTNPKL3IQYSB6PV3V2GH7IK47YEW4N6W`](https://stellar.expert/explorer/testnet/contract/CDWB3SN3T6HFEY6LSWDYTB3XRTNPKL3IQYSB6PV3V2GH7IK47YEW4N6W) |
+| naive pool | [`CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH`](https://stellar.expert/explorer/testnet/contract/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH) |
+
+</details>
+
+To redeploy everything under your own identity, run `SOURCE=<name> scripts/deploy-testnet.sh` with the stellar CLI and a funded testnet identity.
 
 ## The problem
 
 Two Stellar AMM exploits in four months happened where a token meets a pool.
 
-- **Comet, 2026-08-25, 717,518.92 USDC.** The Comet BLND-USDC pool accepted a swap with the same token as input and output. The second write to its books overwrote the first, so the books fell by the amount paid in while the tokens stayed in the pool. [Olympix write-up](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it), [Lumen Loop summary](https://lumenloop.com/knowledge/token-swap-bug-let-attacker-drain-usdc-comet-blnd-usdc-pool-AaIuJWZIf125HxuiaoMoGg).
+- **Comet, 2026-08-25, 717,518.92 USDC.** The Comet BLND-USDC pool accepted a swap with the same token as input and output. The second write to its books overwrote the first, so the books recorded the tokens paid out and lost the tokens paid in. [Olympix write-up](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it), [Lumen Loop summary](https://lumenloop.com/knowledge/token-swap-bug-let-attacker-drain-usdc-comet-blnd-usdc-pool-AaIuJWZIf125HxuiaoMoGg).
 - **Six Aquarius pools holding Ultra Stellar yield tokens, 2026-12-06, about $119,600.** Two bugs combined. The pool did not validate its swap input, so an oversized maximum in an exact-output swap was converted into a negative amount. Ultra's yield token contracts then treated the negative transfer as a no-op that reported success, where the SAC rejects it. Ultra Stellar absorbed the whole loss through its own LP accounts, and no user funds were lost. [Lumen Loop post-mortem summary](https://lumenloop.com/news/ultra-token-aquarius-post-mortem-december-6-incident), [DefiLlama entry](https://defillama.com/protocol/aquarius-stellar).
 
-Pool teams have audits, static scanners and monitoring. What they lack is a shared set of hostile tokens and a harness that checks the pool's books after every step. Run against the Comet code from before the exploit, shoal reports the same-token bug as an I1 failure. Run against the fixed commit, it passes:
+Pool teams have audits, static scanners and monitoring. What they lack is a shared set of hostile tokens and a harness that checks the pool's books after every step. [`docs/comparison.md`](docs/comparison.md) explains how shoal sits next to Scout, Certora Sunbeam and soroban-sdk fuzzing.
 
-| Comet build | FAIL root causes | Exit |
-|---|---|---|
-| `ef4cbfad`, the code that was exploited | **1**: I1 on `same_token_swap`, with 9 token classes | 1 |
-| `d2fa3a4b`, the fix | 0 | 0 |
+## Results
 
-## Quick start
+| Target | FAIL root causes (rows) | KNOWN-DESIGN root causes (rows) | PASS |
+|---|---|---|---|
+| Comet `ef4cbfad`, exploited | **1** (9): I1 on `same_token_swap`, 9 token classes | 5 (10) | 269 |
+| Comet `d2fa3a4b`, fixed | 0 | 5 (8) | 280 |
+| Soroswap pair `2adfed2` | 0 | 5 (15) | 273 |
+| Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 3 (5) | 283 |
+| Curve StableSwap, published test build v0.1.0, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
+| `fixtures/naive-pool`, broken on purpose | **9** (19) | 0 | 269 |
 
-You need Rust (rustup) and git. The first build takes a few minutes; after that each command below takes seconds.
-
-```bash
-git clone https://github.com/irham3/shoal && cd shoal
-cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1
-cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1
-```
-
-The first command exits 1. It groups what broke by root cause, with one command that replays each:
-
-```
-FAIL         same_token_swap I1 (same-token swap), 9 token classes
-             classes: rebase_up, rebase_down, balance_liar, freezable, seizable, decimals_0, decimals_18, sac_revoke, sac_clawback
-             step 1: swap 100 Subject->Subject: held minus recorded went from [0, 0] to [1000000000, 0]
-             repro: cargo run -p shoal-cli -- run --sequence same_token_swap --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --class rebase_up
-...
-288 checks: 269 PASS, 9 FAIL rows in 1 root cause, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
-```
-
-The second exits 0 with no FAIL rows. Add `--verbose` to list every row. More:
-
-```bash
-cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair
-cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
-cargo run -p shoal-cli -- matrix --adapter balancer-v1 --target path/to/your_pool.wasm --md report.md --json report.json
-cargo test --workspace
-```
-
-`--target` takes any compiled pool wasm, including one built with an old soroban-sdk. The harness loads it at runtime on a soroban-sdk 30 host, so you never need the pool's original toolchain. Your pool needs an adapter only if its interface differs from the four that ship: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair), `curve-stableswap` (Curve) and `naive-pool` (our broken fixture). An adapter is one file; `crates/harness/src/univ2.rs` is the shortest one for a real pool.
-
-To test a pool that is already deployed, fetch its wasm first. `shoal fetch` reads the contract instance and its code entry over RPC, checks the sha256 of the code against the hash the instance points to, and saves it to `targets/fetched/` (gitignored):
-
-```bash
-cargo run -p shoal-cli -- fetch CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH
-cargo run -p shoal-cli -- matrix --adapter naive-pool --target targets/fetched/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH.wasm
-```
-
-It only reads ledger entries and never signs or sends a transaction. Testnet uses the public SDF RPC; mainnet needs `--rpc-url`. Use it only on contracts you own or are authorized to test, and report what you find to the pool's team privately.
+Each row comes from one command. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
 
 ## How it works
 
@@ -86,33 +154,7 @@ flowchart LR
     R --> X["exit 1 on any FAIL<br/>(CI, GitHub Action)"]
 ```
 
-For each token, the harness sets up a fresh pool that pairs it with a plain SAC token, runs a sequence of actions, and reads the books right after each one:
-
-```mermaid
-sequenceDiagram
-    participant H as harness
-    participant P as pool wasm
-    participant T as zoo token
-    H->>P: swap(token_in, token_out, amount)
-    P->>T: transfer_from(trader, pool, amount)
-    T-->>P: moves less, more, or nothing
-    P-->>H: amount out
-    H->>P: books()
-    H->>T: balance(pool)
-    Note over H: I1 held minus recorded,<br/>I2 product of reserves
-```
-
-Each broken invariant is classified once:
-
-```mermaid
-flowchart TD
-    B{invariant broke?} -- no --> PASS
-    B -- yes --> K{matches a sourced entry<br/>in known_design/adapter.toml?}
-    K -- yes --> KD[KNOWN-DESIGN]
-    K -- no --> L{pool works again<br/>after a permissionless resync?}
-    L -- "yes (I4 only)" --> NOTE
-    L -- no --> FAIL
-```
+For each token, the harness sets up a fresh pool that pairs it with a plain SAC token, runs a sequence of actions, and reads the books right after each one. A pool that resyncs its books at the end of a call can hide a broken step, so nothing may resync them before the check. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) walks through one check and shows how to write an adapter.
 
 ### What is real and what is simulated
 
@@ -161,19 +203,6 @@ Checked right after every pool action, before anything can resync the books:
 
 Each check ends as PASS, FAIL, NOTE or KNOWN-DESIGN. KNOWN-DESIGN means the invariant broke for a reason that is documented or inherent to the pool design. Each entry cites its source in `crates/harness/known_design/<adapter>.toml`. One example: the Soroswap pair pays any surplus to whoever calls `skim`, as the Uniswap V2 whitepaper describes.
 
-## Results
-
-| Target | FAIL root causes (rows) | KNOWN-DESIGN root causes (rows) | PASS |
-|---|---|---|---|
-| Comet `ef4cbfad`, exploited | **1** (9): I1 on `same_token_swap`, 9 token classes | 5 (10) | 269 |
-| Comet `d2fa3a4b`, fixed | 0 | 5 (8) | 280 |
-| Soroswap pair `2adfed2` | 0 | 5 (15) | 273 |
-| Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 3 (5) | 283 |
-| Curve StableSwap, published test build v0.1.0, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
-| `fixtures/naive-pool`, broken on purpose | **9** (19) | 0 | 269 |
-
-Each row comes from one command. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
-
 ## In CI
 
 shoal ships as a GitHub Action. The job fails on any FAIL, and the report lands in the job summary:
@@ -186,44 +215,6 @@ shoal ships as a GitHub Action. The job fails on any FAIL, and the report lands 
 ```
 
 Inputs, outputs and security notes are in [`docs/github-action.md`](docs/github-action.md).
-
-## On testnet
-
-Contract IDs are in [`deployments/testnet.json`](deployments/testnet.json): one zoo token per class, plus our naive pool and its two plain tokens. `mint` on a zoo token is open to anyone, so any team can get adversarial tokens on testnet for its own pool:
-
-```bash
-cargo run -p shoal-cli -- zoo mint --class fee_on_transfer --to <your G... or C... address> --amount 1000 --source <your stellar identity>
-```
-
-<details>
-<summary>All ten contract IDs</summary>
-
-| Contract | Testnet ID |
-|---|---|
-| zoo `fee_on_transfer` | [`CDNV4ZSYYLBISMAVG7KHR6PAMMHTAV4LH72JVXA3RKSJGGNIFBZB2P4B`](https://stellar.expert/explorer/testnet/contract/CDNV4ZSYYLBISMAVG7KHR6PAMMHTAV4LH72JVXA3RKSJGGNIFBZB2P4B) |
-| zoo `rebase_up` | [`CBFNM3YZL6TS4X5FFZ5XQYS6W76FNL6I26Q4RAGK6VOL5TZXH2QEQI4O`](https://stellar.expert/explorer/testnet/contract/CBFNM3YZL6TS4X5FFZ5XQYS6W76FNL6I26Q4RAGK6VOL5TZXH2QEQI4O) |
-| zoo `rebase_down` | [`CD72HM7JRAGQF2SLQCJLQKEVDRJSPTHGPJCYDOBG7R6DORTZ5CDRU2WG`](https://stellar.expert/explorer/testnet/contract/CD72HM7JRAGQF2SLQCJLQKEVDRJSPTHGPJCYDOBG7R6DORTZ5CDRU2WG) |
-| zoo `balance_liar` | [`CDRRPTRGJWQGPSUG56WC6P3ARX3ODH2UZJIGJR6HCCPH3LRYPMORB77A`](https://stellar.expert/explorer/testnet/contract/CDRRPTRGJWQGPSUG56WC6P3ARX3ODH2UZJIGJR6HCCPH3LRYPMORB77A) |
-| zoo `freezable` | [`CCXIOQTI4JJUC3THPDIUNKHUHIWT44XT5ETJPBFZDSEAV7KC32MD26SV`](https://stellar.expert/explorer/testnet/contract/CCXIOQTI4JJUC3THPDIUNKHUHIWT44XT5ETJPBFZDSEAV7KC32MD26SV) |
-| zoo `seizable` | [`CBIAHXBV5CVXYYIZXM47NTWMGWV67ONYYZ6MTBHTIDIOBOHE2LKBGCAR`](https://stellar.expert/explorer/testnet/contract/CBIAHXBV5CVXYYIZXM47NTWMGWV67ONYYZ6MTBHTIDIOBOHE2LKBGCAR) |
-| zoo `decimals_0` | [`CCNFQW5WOIIPTQKS7VHGMZ2IPMYYUHDULWMNDEJCT5OG2U44BZD6ZR5I`](https://stellar.expert/explorer/testnet/contract/CCNFQW5WOIIPTQKS7VHGMZ2IPMYYUHDULWMNDEJCT5OG2U44BZD6ZR5I) |
-| zoo `decimals_18` | [`CB42H2CPKJU4SGHVS26J22USGOW5H77J735BJLKZQZ6BFX7UO6ZUV2F3`](https://stellar.expert/explorer/testnet/contract/CB42H2CPKJU4SGHVS26J22USGOW5H77J735BJLKZQZ6BFX7UO6ZUV2F3) |
-| zoo `transfer_returns_quietly` | [`CDWB3SN3T6HFEY6LSWDYTB3XRTNPKL3IQYSB6PV3V2GH7IK47YEW4N6W`](https://stellar.expert/explorer/testnet/contract/CDWB3SN3T6HFEY6LSWDYTB3XRTNPKL3IQYSB6PV3V2GH7IK47YEW4N6W) |
-| naive pool | [`CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH`](https://stellar.expert/explorer/testnet/contract/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH) |
-
-</details>
-
-`scripts/live-demo.sh` breaks the naive pool on testnet with a same-token swap of 50 tokens and prints the books before and after. One run:
-
-```
-before  books(B)=100000000000  held(B)=100000000000  held-books=0
-swap tx  https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb
-after   books(B)=99503972697  held(B)=100003972697  held-books=500000000
-```
-
-Swap transaction: [`9847b9df…2ffb`](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb). The pool still holds the 50 tokens paid in, but the gap between its books and its balance grew by exactly that amount.
-
-To redeploy everything under your own identity: `scripts/deploy-testnet.sh` (needs the stellar CLI and a funded testnet identity, `SOURCE=<name>`).
 
 ## Limits
 
@@ -249,7 +240,7 @@ fixtures/naive-pool/   our own pool with the same-token bug, for the testnet dem
 targets/               third-party wasm with LICENSE and SOURCE.md
 scripts/               build-targets.sh, deploy-testnet.sh, live-demo.sh
 docs/                  results, reports, hardening guide, architecture
-assets/brand/          logo, banner and icons
+assets/                logo, banner, icons and the README image
 site/                  the website and its docs page, built from this README and the reports
 action.yml             the GitHub Action
 ```
@@ -257,8 +248,6 @@ action.yml             the GitHub Action
 More reading:
 
 - [`docs/hardening.md`](docs/hardening.md): for each token class, the check a pool should add.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how a run works and how to write an adapter.
-- [`docs/comparison.md`](docs/comparison.md): how shoal sits next to Scout, Certora Sunbeam and soroban-sdk fuzzing.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md).
 
 ## License
