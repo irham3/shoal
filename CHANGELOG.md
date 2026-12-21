@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 ### Added
 
 - `shoal demo` runs the exploited Comet build and its fix with one command.
@@ -14,6 +16,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- The website is shorter: the install command is on the first screen, and each token acts out what it does.
 - The Linux binaries are static. The v0.2.1 binary needs glibc 2.39, so it does not start on Ubuntu 22.04 or Debian 12.
 - A prebuilt or installed `shoal` prints replay commands that start with `shoal`, not `cargo run`.
 - `shoal zoo mint` knows our testnet contracts without `deployments/testnet.json`.
@@ -60,7 +63,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Testnet deployment of the zoo and the naive pool, with a live demo script.
 - Release workflow with macOS arm64 and Linux x86_64 binaries and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/irham3/shoal/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/irham3/shoal/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/irham3/shoal/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/irham3/shoal/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/irham3/shoal/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/irham3/shoal/releases/tag/v0.1.0
