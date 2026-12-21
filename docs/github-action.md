@@ -1,6 +1,6 @@
 # GitHub Action
 
-Run shoal on every pull request that changes your pool. The job fails when any invariant check is a FAIL, and the Markdown report is added to the job summary.
+Run shoal on every pull request that changes your pool. The job fails on any FAIL, and the report appears in the job summary.
 
 ```yaml
 name: shoal
@@ -14,7 +14,7 @@ jobs:
   shoal:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the pool
         run: stellar contract build   # or your own build step
       - uses: irham3/shoal@main         # pin to a commit SHA in real use
@@ -27,8 +27,8 @@ jobs:
 
 | Input | Required | Default | Meaning |
 |---|---|---|---|
-| `adapter` | yes | | `balancer-v1`, `univ2-pair` or `naive-pool` |
-| `target` | for real pools | | Path to the compiled pool wasm |
+| `adapter` | yes | | `balancer-v1`, `univ2-pair`, `curve-stableswap` or `naive-pool` |
+| `target` | except for `naive-pool` | | Path to the compiled pool wasm, relative to the workspace |
 | `version` | no | empty | A release tag such as `v0.2.1` to download a prebuilt binary (Linux x64, macOS arm64). Empty builds shoal from the action's own source, which takes a few minutes the first time. |
 | `report-dir` | no | `shoal-report` | Where `report.md` and `report.json` are written |
 

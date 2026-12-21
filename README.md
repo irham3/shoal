@@ -11,6 +11,8 @@
 
 Throw misbehaving tokens at your Soroban pool and see which invariant breaks, before an attacker does.
 
+See the checks run on [the website](https://shoal-soroban.vercel.app/), or read [the docs](https://shoal-soroban.vercel.app/docs).
+
 shoal is a kit for AMM developers on Stellar: a zoo of SEP-41 tokens that misbehave on purpose, and a harness that runs your compiled pool against each of them and checks four invariants after every action. It runs locally in seconds and needs no deployment. The same tokens are on testnet for anyone who wants to try them against a live pool of their own.
 
 ## The problem
@@ -31,7 +33,7 @@ Pool teams have audits, static scanners and monitoring. What they lack is a shar
 
 You need Rust (rustup) and git. The first build takes a few minutes; after that each command below takes seconds.
 
-```
+```bash
 git clone https://github.com/irham3/shoal && cd shoal
 cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1
 cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1
@@ -50,7 +52,7 @@ FAIL         same_token_swap I1 (same-token swap), 9 token classes
 
 The second exits 0 with no FAIL rows. Add `--verbose` to list every row. More:
 
-```
+```bash
 cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair
 cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
 cargo run -p shoal-cli -- matrix --adapter balancer-v1 --target path/to/your_pool.wasm --md report.md --json report.json
@@ -189,9 +191,12 @@ Inputs, outputs and security notes are in [`docs/github-action.md`](docs/github-
 
 Contract IDs are in [`deployments/testnet.json`](deployments/testnet.json): one zoo token per class, plus our naive pool and its two plain tokens. `mint` on a zoo token is open to anyone, so any team can get adversarial tokens on testnet for its own pool:
 
-```
+```bash
 cargo run -p shoal-cli -- zoo mint --class fee_on_transfer --to <your G... or C... address> --amount 1000 --source <your stellar identity>
 ```
+
+<details>
+<summary>All ten contract IDs</summary>
 
 | Contract | Testnet ID |
 |---|---|
@@ -205,6 +210,8 @@ cargo run -p shoal-cli -- zoo mint --class fee_on_transfer --to <your G... or C.
 | zoo `decimals_18` | [`CB42H2CPKJU4SGHVS26J22USGOW5H77J735BJLKZQZ6BFX7UO6ZUV2F3`](https://stellar.expert/explorer/testnet/contract/CB42H2CPKJU4SGHVS26J22USGOW5H77J735BJLKZQZ6BFX7UO6ZUV2F3) |
 | zoo `transfer_returns_quietly` | [`CDWB3SN3T6HFEY6LSWDYTB3XRTNPKL3IQYSB6PV3V2GH7IK47YEW4N6W`](https://stellar.expert/explorer/testnet/contract/CDWB3SN3T6HFEY6LSWDYTB3XRTNPKL3IQYSB6PV3V2GH7IK47YEW4N6W) |
 | naive pool | [`CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH`](https://stellar.expert/explorer/testnet/contract/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH) |
+
+</details>
 
 `scripts/live-demo.sh` breaks the naive pool on testnet with a same-token swap of 50 tokens and prints the books before and after. One run:
 
@@ -243,6 +250,7 @@ targets/               third-party wasm with LICENSE and SOURCE.md
 scripts/               build-targets.sh, deploy-testnet.sh, live-demo.sh
 docs/                  results, reports, hardening guide, architecture
 assets/brand/          logo, banner and icons
+site/                  the website and its docs page, built from this README and the reports
 action.yml             the GitHub Action
 ```
 

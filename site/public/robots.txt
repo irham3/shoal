@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://irham3.github.io/shoal/sitemap.xml
+Sitemap: https://shoal-soroban.vercel.app/sitemap.xml

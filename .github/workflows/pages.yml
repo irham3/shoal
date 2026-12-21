@@ -1,11 +1,10 @@
+# The site lives on Vercel. This only keeps the old GitHub Pages address redirecting there.
 name: pages
 
 on:
   push:
     branches: [main]
-    paths: [site/**, docs/reports/**, assets/brand/**, .github/workflows/pages.yml]
-  pull_request:
-    paths: [site/**, docs/reports/**, .github/workflows/pages.yml]
+    paths: [.github/pages/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -22,23 +21,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: site/package-lock.json
-      - name: Build
-        working-directory: site
-        run: |
-          npm ci
-          npm run build
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: site/dist
+          path: .github/pages
 
   deploy:
-    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:
