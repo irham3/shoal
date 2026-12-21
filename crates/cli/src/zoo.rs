@@ -9,6 +9,9 @@ use shoal_zoo::Class;
 
 use crate::args::Args;
 
+/// Our testnet contracts, used unless `--deployments` names another file.
+const DEPLOYMENTS: &str = include_str!("../../../deployments/testnet.json");
+
 pub fn list(args: &Args) -> Result<ExitCode, String> {
     args.only(&[])?;
     for class in Class::ADVERSARIAL {
@@ -63,10 +66,13 @@ pub fn mint(args: &Args) -> Result<ExitCode, String> {
         return Err("--amount must be between 1 and 1000000000 whole tokens".into());
     }
     let amount = whole * 10i128.pow(class.decimals());
-    let file = args
-        .get("deployments")
-        .unwrap_or("deployments/testnet.json");
-    let json = fs::read_to_string(file).map_err(|e| format!("cannot read {file}: {e}"))?;
+    let (file, json) = match args.get("deployments") {
+        Some(file) => (
+            file,
+            fs::read_to_string(file).map_err(|e| format!("cannot read {file}: {e}"))?,
+        ),
+        None => ("the built-in deployments", DEPLOYMENTS.to_string()),
+    };
     let id = lookup(&json, class.name())
         .filter(|id| is_strkey(id))
         .ok_or_else(|| format!("no contract id for {} in {file}", class.name()))?;

@@ -5,7 +5,11 @@ mod args;
 mod fetch;
 mod zoo;
 
-use std::{fs, process::ExitCode};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use args::Args;
 use shoal_harness::{
@@ -21,7 +25,7 @@ const USAGE: &str = "\
 shoal: throw misbehaving tokens at a Soroban pool and see which invariant breaks
 
 USAGE:
-  shoal demo   run the exploited Comet build and its fix, from a clone of the repository
+  shoal demo   run the exploited Comet build and its fix
   shoal matrix --adapter <name> [--target <pool.wasm>] [--layout <layout>] [--md <file>] [--json <file>]
   shoal run    --adapter <name> [--target <pool.wasm>] [--layout <layout>] --class <class> --sequence <name>
   shoal fuzz   --adapter <name> [--target <pool.wasm>] [--layout <layout>] [--class <class>|all] [--seed N] [--steps N] [--runs N]
@@ -210,18 +214,35 @@ fn run_all(t: &Target, subjects: &[Subject], sequences: &[Sequence]) -> Vec<Outc
         .collect()
 }
 
+/// Finds a file of the `targets/` folder in the current folder, as in a clone,
+/// or next to the binary, as in a release archive. The installer links to the
+/// binary, so the link is resolved first.
+fn bundled(path: &str) -> Result<PathBuf, String> {
+    if Path::new(path).is_file() {
+        return Ok(path.into());
+    }
+    env::current_exe()
+        .and_then(fs::canonicalize)
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.join(path)))
+        .filter(|file| file.is_file())
+        .ok_or_else(|| {
+            format!("cannot find {path}. Run the demo from a shoal clone or a release archive")
+        })
+}
+
 /// Runs the matrix on both builds in `DEMO`. Succeeds only when the exploited
 /// build fails and the fixed one does not.
 fn demo(args: &Args) -> Result<ExitCode, String> {
     args.only(&[])?;
     let mut as_expected = true;
     for (title, path, should_fail) in DEMO {
-        let wasm = read_wasm(path)
-            .map_err(|e| format!("{e}. Run the demo from the root of a shoal clone"))?;
+        let path = bundled(path)?.display().to_string();
+        let wasm = read_wasm(&path)?;
         let t = Target {
             kind: AdapterKind::BalancerV1,
             layout: Layout::default(),
-            path: path.to_string(),
+            path,
             wasm,
         };
         println!("{title}\n");
