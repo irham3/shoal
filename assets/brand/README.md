@@ -8,7 +8,7 @@ The mark is three tokens in a school, the middle one swimming the other way. It 
 | `shoal-mark-light.svg` | The mark on dark backgrounds |
 | `shoal-lockup.svg`, `shoal-lockup-light.svg` | Mark and name, side by side |
 | `shoal-icon.svg` | Mark on an ink tile, for avatars and app icons |
-| `banner.svg`, `banner-dark.svg` | README header |
+| `banner.svg`, `banner-dark.svg` | Wide header for documents |
 | `web/` | Favicons, touch icon and PWA icons |
 
 Colours:

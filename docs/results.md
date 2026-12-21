@@ -26,7 +26,7 @@ cargo run -p shoal-cli -- matrix --adapter naive-pool
 
 What broke:
 
-- **Comet `ef4cbfad`:** I1 on `same_token_swap`, across 9 token classes. The books drop by the amount paid in, the bug class of the August exploit.
+- **Comet `ef4cbfad`:** I1 on `same_token_swap`, across 9 token classes. The books miss the amount paid in, the bug class of the August exploit.
 - **Comet `d2fa3a4b`:** nothing. The same-token swap is rejected.
 - **Soroswap:** no FAIL. The known-design rows include `skim` paying a rebase to any caller, and swaps blocked until `sync`.
 - **Curve:** no FAIL, with the same result for 2 and 3 coins. The known-design rows are fee-on-transfer books on a plain pool, and a token whose transfer returns quietly. The wasm comes from the `curvefi/curve-frontend` fixtures at `5e9a846`.
@@ -74,4 +74,4 @@ swap tx  https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dc
 after   books(B)=99503972697  held(B)=100003972697  held-books=500000000
 ```
 
-The pool's books fell by the 50 tokens paid in while it still holds them.
+The pool's books miss the 50 tokens paid in, so they sit 50 tokens below its balance.

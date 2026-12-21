@@ -6,7 +6,7 @@ shoal has three crates and one fixture:
 |---|---|
 | `crates/zoo` | `ZooToken`, one SEP-41 contract. Its constructor takes a `Class`, which fixes how it misbehaves. Built to wasm for testnet and used natively by the harness. |
 | `crates/harness` | Loads a pool, seeds it with a misbehaving token, runs sequences of actions and checks invariants. Produces report rows. |
-| `crates/cli` | The `shoal` binary: `matrix`, `run`, `fuzz`, `zoo`, `fetch`. |
+| `crates/cli` | The `shoal` binary: `demo`, `matrix`, `run`, `fuzz`, `zoo`, `fetch`. |
 | `fixtures/naive-pool` | A two-token pool with the same-token swap bug on purpose. Used for the testnet demo and as a known-bad target. |
 
 ## How a run works
@@ -21,6 +21,36 @@ shoal has three crates and one fixture:
    - I4 liveness: a fresh account can still swap, deposit and withdraw, if need be after a resync.
 5. **Classify.** A broken invariant that matches an entry in `crates/harness/known_design/<adapter>.toml` is KNOWN-DESIGN (each entry cites a source). Otherwise it is FAIL, or NOTE for a pool that works again only after a resync.
 6. **Report.** Rows are grouped by root cause and printed as text, or written as Markdown and JSON. Every group carries one command that replays it.
+
+## One check, step by step
+
+For each token, the harness sets up a fresh pool that pairs it with a plain SAC token, runs a sequence of actions, and reads the books right after each one:
+
+```mermaid
+sequenceDiagram
+    participant H as harness
+    participant P as pool wasm
+    participant T as zoo token
+    H->>P: swap(token_in, token_out, amount)
+    P->>T: transfer_from(trader, pool, amount)
+    T-->>P: moves less, more, or nothing
+    P-->>H: amount out
+    H->>P: books()
+    H->>T: balance(pool)
+    Note over H: I1 held minus recorded,<br/>I2 product of reserves
+```
+
+Each broken invariant is classified once:
+
+```mermaid
+flowchart TD
+    B{invariant broke?} -- no --> PASS
+    B -- yes --> K{matches a sourced entry<br/>in known_design/adapter.toml?}
+    K -- yes --> KD[KNOWN-DESIGN]
+    K -- no --> L{pool works again<br/>after a permissionless resync?}
+    L -- "yes (I4 only)" --> NOTE
+    L -- no --> FAIL
+```
 
 ## The adapter trait
 

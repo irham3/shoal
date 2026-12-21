@@ -9,9 +9,10 @@ cargo fmt --all -- --check
 cargo test --workspace
 ```
 
-Run the kit:
+Run the kit. No environment variables are needed. `demo` is the one to start with:
 
 ```
+cargo run -p shoal-cli -- demo
 cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1
 cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1
 cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair

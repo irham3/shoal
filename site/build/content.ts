@@ -27,7 +27,7 @@ const html = (markdown: string) =>
 export function chapters(): Chapter[] {
   const [readme, action] = SOURCES.map(repoFile);
   return [
-    { id: "run", title: "Run it", html: html(under(readme, "## Quick start")) },
+    { id: "run", title: "Run it", html: html(under(readme, "## How to run")) },
     { id: "tokens", title: "The tokens", html: html(under(readme, "### The token zoo")) },
     { id: "rules", title: "The four rules", html: html(under(readme, "### The invariants")) },
     { id: "labels", title: "Read a report", html: html(`${under(readme, "### Sequences")}\n${under(readme, "### Results labels")}`) },
