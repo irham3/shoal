@@ -4,21 +4,49 @@ Every row below comes from one command run in a fresh clone. Reports group the r
 
 A matrix run plays the fixed sequences against a pool seeded with each token behavior (the zoo classes plus a real SAC with authorization revoke and one with clawback) and checks 4 invariants per sequence. Sequences that need an issuer power the token lacks are skipped, which leaves 72 sequences and 288 checks per target.
 
-| Target | Command | Exit | Result |
-|---|---|---|---|
-| Comet `ef4cbfad` (exploited 2026-08-25) | `cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1` | 1 | **1 FAIL root cause**: I1 on `same_token_swap`, across 9 token classes (9 rows). The books drop by the amount paid in, the bug class of the August exploit. 269 PASS, 10 KNOWN-DESIGN rows in 5 root causes. |
-| Comet `d2fa3a4b` (the fix) | `cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1` | 0 | 0 FAIL. The same-token swap is rejected. 280 PASS, 8 KNOWN-DESIGN rows in 5 root causes. |
-| Soroswap pair `2adfed2` | `cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair` | 0 | 0 FAIL. 273 PASS, 15 KNOWN-DESIGN rows in 5 root causes, among them `skim` paying a rebase to any caller and swaps blocked until `sync`. |
-| Curve StableSwap, published test build v0.1.0, 2 coins (`curvefi/curve-frontend` fixtures at `5e9a846`) | `cargo run -p shoal-cli -- matrix --target targets/curve-pool2-5e9a846.wasm --adapter curve-stableswap` | 0 | 0 FAIL. 283 PASS, 5 KNOWN-DESIGN rows in 3 root causes: fee-on-transfer books on a plain pool, and a token whose transfer returns quietly. |
-| Curve StableSwap, published test build v0.1.0, 3 coins | `cargo run -p shoal-cli -- matrix --target targets/curve-pool3-5e9a846.wasm --adapter curve-stableswap --layout 3x33` | 0 | 0 FAIL. Same result as 2 coins: 283 PASS, 5 KNOWN-DESIGN rows in 3 root causes. |
-| `fixtures/naive-pool` (ours, broken on purpose) | `cargo run -p shoal-cli -- matrix --adapter naive-pool` | 1 | 9 FAIL root causes (19 rows). The same-token swap breaks I1 for all 11 token behaviors. Fee-on-transfer breaks I1 and I2 in several sequences, and quiet transfers break I1, I2 and I3. 269 PASS. |
+| Target | Exit | FAIL root causes (rows) | KNOWN-DESIGN root causes (rows) | PASS |
+|---|---|---|---|---|
+| Comet `ef4cbfad`, exploited 2026-08-25 | 1 | **1** (9) | 5 (10) | 269 |
+| Comet `d2fa3a4b`, the fix | 0 | 0 | 5 (8) | 280 |
+| Soroswap pair `2adfed2` | 0 | 0 | 5 (15) | 273 |
+| Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 0 | 3 (5) | 283 |
+| Curve StableSwap, published test build v0.1.0, 3 coins | 0 | 0 | 3 (5) | 283 |
+| `fixtures/naive-pool`, ours, broken on purpose | 1 | **9** (19) | 0 | 269 |
+
+The commands, in the same order:
+
+```bash
+cargo run -p shoal-cli -- matrix --target targets/comet-ef4cbfad.wasm --adapter balancer-v1
+cargo run -p shoal-cli -- matrix --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1
+cargo run -p shoal-cli -- matrix --target targets/soroswap-pair-2adfed2.wasm --adapter univ2-pair
+cargo run -p shoal-cli -- matrix --target targets/curve-pool2-5e9a846.wasm --adapter curve-stableswap
+cargo run -p shoal-cli -- matrix --target targets/curve-pool3-5e9a846.wasm --adapter curve-stableswap --layout 3x33
+cargo run -p shoal-cli -- matrix --adapter naive-pool
+```
+
+What broke:
+
+- **Comet `ef4cbfad`:** I1 on `same_token_swap`, across 9 token classes. The books drop by the amount paid in, the bug class of the August exploit.
+- **Comet `d2fa3a4b`:** nothing. The same-token swap is rejected.
+- **Soroswap:** no FAIL. The known-design rows include `skim` paying a rebase to any caller, and swaps blocked until `sync`.
+- **Curve:** no FAIL, with the same result for 2 and 3 coins. The known-design rows are fee-on-transfer books on a plain pool, and a token whose transfer returns quietly. The wasm comes from the `curvefi/curve-frontend` fixtures at `5e9a846`.
+- **naive-pool:** the same-token swap breaks I1 for all 11 token behaviors. Fee-on-transfer breaks I1 and I2 in several sequences, and quiet transfers break I1, I2 and I3.
+
+## Fuzzing
 
 Seeded fuzz, 10 seeds of 40 random steps per token behavior:
 
-| Target | Command | Exit | Result |
-|---|---|---|---|
-| Comet `d2fa3a4b` | `cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10` | 0 | 0 FAIL. 418 PASS, 22 KNOWN-DESIGN rows in 4 root causes. |
-| Comet `ef4cbfad` | `cargo run -p shoal-cli -- fuzz --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10` | 1 | 1 FAIL root cause (90 rows): random sequences reach the same-token swap on their own. 318 PASS, 32 KNOWN-DESIGN rows in 4 root causes. |
+| Target | Exit | FAIL root causes (rows) | KNOWN-DESIGN root causes (rows) | PASS |
+|---|---|---|---|---|
+| Comet `d2fa3a4b` | 0 | 0 | 4 (22) | 418 |
+| Comet `ef4cbfad` | 1 | **1** (90) | 4 (32) | 318 |
+
+```bash
+cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
+cargo run -p shoal-cli -- fuzz --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
+```
+
+On the exploited build, random sequences reach the same-token swap on their own.
 
 ## What KNOWN-DESIGN means here
 
