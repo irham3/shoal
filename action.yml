@@ -49,10 +49,16 @@ runs:
         set -euo pipefail
         [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must look like v1.2.3"; exit 2; }
         case "$RUNNER_OS-$RUNNER_ARCH" in
-          Linux-X64) triple=x86_64-unknown-linux-gnu ;;
+          Linux-X64) triple=x86_64-unknown-linux-musl ;;
+          Linux-ARM64) triple=aarch64-unknown-linux-musl ;;
+          macOS-X64) triple=x86_64-apple-darwin ;;
           macOS-ARM64) triple=aarch64-apple-darwin ;;
           *) echo "no prebuilt shoal for $RUNNER_OS-$RUNNER_ARCH; leave version empty to build from source"; exit 2 ;;
         esac
+        # Releases up to v0.2.1 have a glibc build for Linux x64.
+        if [[ "$triple" == x86_64-unknown-linux-musl && "$VERSION" =~ ^v0\.[0-2]\. ]]; then
+          triple=x86_64-unknown-linux-gnu
+        fi
         dir="$RUNNER_TEMP/shoal-dl"; mkdir -p "$dir"; cd "$dir"
         name="shoal-$VERSION-$triple"
         gh release download "$VERSION" --repo "$ACTION_REPO" --pattern "$name.tar.gz" --pattern SHA256SUMS
