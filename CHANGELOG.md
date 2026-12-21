@@ -7,10 +7,16 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - `shoal demo` runs the exploited Comet build and its fix with one command.
+- `scripts/install.sh`, a one-line installer for Linux and macOS that checks the download's checksum.
+- Prebuilt binaries for Linux arm64, macOS on Intel and Windows.
+- Release archives carry the pool wasm in `targets/`, so `shoal demo` runs without a clone.
 - `shoal version`, and `--help` and `--version` as flags.
 
 ### Changed
 
+- The Linux binaries are static. The v0.2.1 binary needs glibc 2.39, so it does not start on Ubuntu 22.04 or Debian 12.
+- A prebuilt or installed `shoal` prints replay commands that start with `shoal`, not `cargo run`.
+- `shoal zoo mint` knows our testnet contracts without `deployments/testnet.json`.
 - A usage error prints the error and points to `shoal help` instead of printing the whole help text.
 
 ### Fixed

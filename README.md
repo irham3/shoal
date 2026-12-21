@@ -18,14 +18,23 @@ Throw misbehaving tokens at your Soroban pool and see which invariant breaks, be
 
 ## How to run
 
-You need git and Rust ([rustup](https://rustup.rs)). There are no environment variables, keys or accounts to set up.
+On Linux or macOS, install the prebuilt binary and start the demo. You need no Rust, no clone, no keys and no environment variables:
+
+```bash
+curl -fsSL https://github.com/irham3/shoal/releases/latest/download/install.sh | sh
+~/.local/bin/shoal demo
+```
+
+The [installer](scripts/install.sh) needs no root. It checks the download against the release's `SHA256SUMS` and links the binary into `~/.local/bin`. On Windows, download the `x86_64-pc-windows-msvc` zip from the [releases page](https://github.com/irham3/shoal/releases/latest), extract it and run `.\shoal.exe demo` in that folder.
+
+To build from source instead, you need git and Rust ([rustup](https://rustup.rs)). The first build takes a few minutes:
 
 ```bash
 git clone https://github.com/irham3/shoal && cd shoal
 cargo run -p shoal-cli -- demo
 ```
 
-The first build takes a few minutes. The demo itself takes seconds and runs offline. It tests the Comet pool code that was exploited in August 2026, then the fixed code:
+The demo takes seconds and runs offline. It tests the Comet pool code that was exploited in August 2026, then the fixed code. The path in the replay command is shortened here:
 
 ```
 Comet ef4cbfad, the build exploited on 2026-08-25
@@ -33,7 +42,7 @@ Comet ef4cbfad, the build exploited on 2026-08-25
 FAIL         same_token_swap I1 (same-token swap), 9 token classes
              classes: rebase_up, rebase_down, balance_liar, freezable, seizable, decimals_0, decimals_18, sac_revoke, sac_clawback
              step 1: swap 100 Subject->Subject: held minus recorded went from [0, 0] to [1000000000, 0]
-             repro: cargo run -p shoal-cli -- run --sequence same_token_swap --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --class rebase_up
+             repro: shoal run --sequence same_token_swap --target .../targets/comet-ef4cbfad.wasm --adapter balancer-v1 --class rebase_up
 288 checks: 269 PASS, 9 FAIL rows in 1 root cause, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
 
 Comet d2fa3a4b, the fix
@@ -45,8 +54,10 @@ shoal reports the bug in the exploited build and none in the fix.
 
 ### Test your own pool
 
+From a clone, type `cargo run -p shoal-cli --` in place of `shoal`.
+
 ```bash
-cargo run -p shoal-cli -- matrix --adapter balancer-v1 --target path/to/your_pool.wasm --md report.md --json report.json
+shoal matrix --adapter balancer-v1 --target path/to/your_pool.wasm --md report.md --json report.json
 ```
 
 `--target` takes any compiled pool wasm, including one built with an old soroban-sdk, so you never need the pool's original toolchain. `--adapter` names the pool's interface: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair), `curve-stableswap` (Curve) or `naive-pool` (our broken fixture). A pool with another interface needs a new adapter, which is one file; `crates/harness/src/univ2.rs` is the shortest one for a real pool.
@@ -57,19 +68,16 @@ The exit code is 0 with no FAIL, 1 with at least one, and 2 for a usage error or
 
 ```bash
 # random sequences from a seed, which replay exactly
-cargo run -p shoal-cli -- fuzz --target targets/comet-d2fa3a4b.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
+shoal fuzz --target path/to/your_pool.wasm --adapter balancer-v1 --seed 1 --steps 40 --runs 10
 
 # test a pool that is already deployed: fetch its wasm, then run it
-cargo run -p shoal-cli -- fetch CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH
-cargo run -p shoal-cli -- matrix --adapter naive-pool --target targets/fetched/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH.wasm
-
-# the test suite
-cargo test --workspace
+shoal fetch CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH
+shoal matrix --adapter naive-pool --target targets/fetched/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH.wasm
 ```
 
 `fetch` reads the contract and its code over RPC and checks the code against its on-chain hash. It never signs or sends a transaction. Testnet uses the public SDF RPC; mainnet needs `--rpc-url`. Use it only on contracts you own or are authorized to test, and report what you find to the pool's team privately.
 
-Prebuilt binaries for Linux x86_64 and macOS arm64 are on the [releases page](https://github.com/irham3/shoal/releases), with checksums. They run the same commands without Rust, except `demo`, which comes with the next release.
+From a clone, `cargo test --workspace` runs the test suite.
 
 ## On testnet
 
@@ -93,7 +101,7 @@ The swap paid in 50 tokens and paid out 49.6, so the balance rose by 0.4. The bo
 Anyone can mint the misbehaving tokens to try them against a testnet pool of their own:
 
 ```bash
-cargo run -p shoal-cli -- zoo mint --class fee_on_transfer --to <your G... or C... address> --amount 1000 --source <your stellar identity>
+shoal zoo mint --class fee_on_transfer --to <your G... or C... address> --amount 1000 --source <your stellar identity>
 ```
 
 <details>
