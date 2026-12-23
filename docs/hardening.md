@@ -18,13 +18,22 @@ if token_in == token_out {
 
 ## Any token: amounts that are zero or negative
 
-In the Aquarius drain of 2026-12-06, the pool did not validate its swap input, so an oversized maximum in an exact-output swap became a negative amount. Ultra's yield tokens then treated the negative transfer as a no-op that reported success (the SAC rejects it). Ultra Stellar absorbed the loss of about $119,600, and no user funds were lost. Sources: [Lumen Loop post-mortem summary](https://lumenloop.com/news/ultra-token-aquarius-post-mortem-december-6-incident), [DefiLlama](https://defillama.com/protocol/aquarius-stellar). Validate every amount in the pool and never count on the token to do it. The naive pool already does this, and no target in this repository has a FAIL on the `zero_and_negative` sequence. That sequence sends exact-input swaps only, so test oversized maximums on exact-output swaps yourself:
+In the Aquarius drain of 2026-12-06, the pool did not validate its swap input, so an oversized maximum in an exact-output swap became a negative amount. Ultra's yield tokens then treated the negative transfer as a no-op that reported success (the SAC rejects it). Ultra Stellar absorbed the loss of about $119,600, and no user funds were lost. Sources: [Lumen Loop post-mortem summary](https://lumenloop.com/news/ultra-token-aquarius-post-mortem-december-6-incident), [DefiLlama](https://defillama.com/protocol/aquarius-stellar). Validate every amount in the pool and never count on the token to do it. The naive pool checks `amount_in`, and no target in this repository has a FAIL on the `zero_and_negative` sequence:
 
 ```rust
 if amount_in <= 0 {
     panic_with_error!(&env, PoolError::NonPositiveAmount);
 }
 ```
+
+It does not check the maximum in `swap_exact_out`, which is unsigned. A maximum above the largest i128 turns negative in the cast, and so does the refund. The `exact_output_swap` sequence finds it. Convert with a check instead of `as`:
+
+```rust
+let max_in = i128::try_from(max_in)
+    .unwrap_or_else(|_| panic_with_error!(&env, PoolError::NonPositiveAmount));
+```
+
+Better still, take only what the swap costs, so there is no refund to get wrong.
 
 ## `fee_on_transfer`
 

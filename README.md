@@ -10,11 +10,21 @@ Throw misbehaving tokens at your Soroban pool and see which invariant breaks, be
 
 **What it does.** shoal loads your compiled pool, pairs it with 11 kinds of misbehaving SEP-41 token, and checks four invariants after every action. Each bug comes back once, with a command that replays it.
 
-**Who it is for.** Teams that build AMM pools on Stellar and want this check on every pull request, and auditors who want a repeatable first pass on a pool's token handling.
+**Who it is for.** Teams that run an AMM pool on Stellar and want this check on every pull request. Mainnet has [1,049 pool contracts and 5,019 custom token contracts](docs/market.md), counted from public data on 2026-12-23. Auditors can use it as a repeatable first pass on a pool's token handling.
 
-[![The 288 checks on the Comet build that was exploited: nine fail, all of them in the same-token swap column](assets/readme/checks.jpg)](https://shoal-soroban.vercel.app/#checks)
+[![The 332 checks on the Comet build that was exploited: nine fail, all of them in the same-token swap column](assets/readme/checks.jpg)](https://shoal-soroban.vercel.app/#checks)
 
 *The [website](https://shoal-soroban.vercel.app/) draws every check as a fish. This is the Comet build that was exploited: the nine red ones are one bug.*
+
+## For judges
+
+| Question | Check it yourself |
+|---|---|
+| Does it run? | `shoal demo` ([install](#how-to-run)) takes seconds, offline. It finds the August Comet bug in the exploited wasm, passes the fixed wasm, and finds an oversized maximum like the December one in our own broken pool. |
+| Is it on Stellar? | Two testnet transactions break pools we deployed: [a same-token swap](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb) and [50 tokens bought for nothing](https://stellar.expert/explorer/testnet/tx/05f4bbc44d72edb849488d9cf330bb7a41f70df25e2f873146ad155e7d539e0c). |
+| What is new? | A shared set of misbehaving SEP-41 tokens for Soroban, and a harness that runs them against the compiled pool. [How it differs](docs/comparison.md) from Scout, Sunbeam and `cargo fuzz`. |
+| Who would use it? | [Counts from mainnet](docs/market.md), with the script, and the moments a pool team would run it. |
+| What is mocked or missing? | [Real and simulated](#what-is-real-and-what-is-simulated), and [Limits](#limits). |
 
 ## How to run
 
@@ -34,7 +44,7 @@ git clone https://github.com/irham3/shoal && cd shoal
 cargo run -p shoal-cli -- demo
 ```
 
-The demo takes seconds and runs offline. It tests the Comet pool code that was exploited in August 2026, then the fixed code. The path in the replay command is shortened here:
+The demo takes seconds and runs offline. It tests the Comet pool code that was exploited in August 2026, then the fixed code, then the December bug class on our own broken pool. Paths and the last block are shortened here:
 
 ```
 Comet ef4cbfad, the build exploited on 2026-08-25
@@ -43,13 +53,21 @@ FAIL         same_token_swap I1 (same-token swap), 9 token classes
              classes: rebase_up, rebase_down, balance_liar, freezable, seizable, decimals_0, decimals_18, sac_revoke, sac_clawback
              step 1: swap 100 Subject->Subject: held minus recorded went from [0, 0] to [1000000000, 0]
              repro: shoal run --sequence same_token_swap --target .../targets/comet-ef4cbfad.wasm --adapter balancer-v1 --class rebase_up
-288 checks: 269 PASS, 9 FAIL rows in 1 root cause, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
+332 checks: 311 PASS, 9 FAIL rows in 1 root cause, 12 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
 
 Comet d2fa3a4b, the fix
 
-288 checks: 280 PASS, 0 FAIL, 8 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
+332 checks: 322 PASS, 0 FAIL, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
 
-shoal reports the bug in the exploited build and none in the fix.
+Our own broken pool, with the bug class behind the 2026-12-06 Aquarius drain
+
+FAIL         exact_output_swap I3 (end of sequence), 1 token class
+             classes: transfer_returns_quietly
+             trader ended up 496921795 base units of token 0 ahead (balance change [-9123455, 506045250])
+             repro: shoal run --sequence exact_output_swap --adapter naive-pool --class transfer_returns_quietly
+4 checks: 1 PASS, 3 FAIL rows in 3 root causes, 0 KNOWN-DESIGN, 0 NOTE
+
+shoal reports the bug in the exploited build and in our broken pool, and none in the fix.
 ```
 
 ### Test your own pool
@@ -87,6 +105,8 @@ Everything here was deployed by this project, and [`deployments/testnet.json`](d
 |---|---|
 | Our naive pool, broken on purpose | [`CCP5NJYV…NI3IYKH`](https://stellar.expert/explorer/testnet/contract/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH) |
 | The same-token swap that breaks its books | [`9847b9df…2ffb`](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb) |
+| A second naive pool, paired with the `transfer_returns_quietly` token | [`CAPFY4E7…6BWOIKA`](https://stellar.expert/explorer/testnet/contract/CAPFY4E7T25HOD7KN6DDYHS4JEQACML2KHSCTCC5MPSURXZUE6BWOIKA) |
+| The oversized maximum that buys 50 tokens for nothing | [`05f4bbc4…9e0c`](https://stellar.expert/explorer/testnet/tx/05f4bbc44d72edb849488d9cf330bb7a41f70df25e2f873146ad155e7d539e0c) |
 | Nine misbehaving tokens, one per class | listed below |
 
 `scripts/live-demo.sh` makes that swap again and prints the books before and after. It needs the stellar CLI, and creates and funds a throwaway testnet identity. The run behind the transaction above:
@@ -98,6 +118,13 @@ after   books(B)=99503972697  held(B)=100003972697  held-books=500000000
 
 The swap paid in 50 tokens and paid out 49.6, so the balance rose by 0.4. The books fell by 49.6, because the second write wiped out the 50 that had just arrived. That is the 50-token gap.
 
+`scripts/live-demo.sh oversized-max` sends the other one: an exact-output swap with a maximum of 2^128 - 1. The pool turns it into a negative transfer, and the token reports success without moving anything:
+
+```
+before  caller holds: paid-with token=0  bought token=1984035134
+after   caller holds: paid-with token=0  bought token=2484035134
+```
+
 Anyone can mint the misbehaving tokens to try them against a testnet pool of their own:
 
 ```bash
@@ -105,7 +132,7 @@ shoal zoo mint --class fee_on_transfer --to <your G... or C... address> --amount
 ```
 
 <details>
-<summary>All ten contract IDs</summary>
+<summary>All eleven contract IDs</summary>
 
 | Contract | Testnet ID |
 |---|---|
@@ -119,6 +146,7 @@ shoal zoo mint --class fee_on_transfer --to <your G... or C... address> --amount
 | zoo `decimals_18` | [`CB42H2CPKJU4SGHVS26J22USGOW5H77J735BJLKZQZ6BFX7UO6ZUV2F3`](https://stellar.expert/explorer/testnet/contract/CB42H2CPKJU4SGHVS26J22USGOW5H77J735BJLKZQZ6BFX7UO6ZUV2F3) |
 | zoo `transfer_returns_quietly` | [`CDWB3SN3T6HFEY6LSWDYTB3XRTNPKL3IQYSB6PV3V2GH7IK47YEW4N6W`](https://stellar.expert/explorer/testnet/contract/CDWB3SN3T6HFEY6LSWDYTB3XRTNPKL3IQYSB6PV3V2GH7IK47YEW4N6W) |
 | naive pool | [`CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH`](https://stellar.expert/explorer/testnet/contract/CCP5NJYVXN7JVKCTXZ6DDVJAHWDRP3LZYPCQ56TNDMVF6TCXJNI3IYKH) |
+| second naive pool | [`CAPFY4E7T25HOD7KN6DDYHS4JEQACML2KHSCTCC5MPSURXZUE6BWOIKA`](https://stellar.expert/explorer/testnet/contract/CAPFY4E7T25HOD7KN6DDYHS4JEQACML2KHSCTCC5MPSURXZUE6BWOIKA) |
 
 </details>
 
@@ -137,14 +165,14 @@ Pool teams have audits, static scanners and monitoring. What they lack is a shar
 
 | Target | FAIL root causes (rows) | KNOWN-DESIGN root causes (rows) | PASS |
 |---|---|---|---|
-| Comet `ef4cbfad`, exploited | **1** (9): I1 on `same_token_swap`, 9 token classes | 5 (10) | 269 |
-| Comet `d2fa3a4b`, fixed | 0 | 5 (8) | 280 |
+| Comet `ef4cbfad`, exploited | **1** (9): I1 on `same_token_swap`, 9 token classes | 5 (12) | 311 |
+| Comet `d2fa3a4b`, fixed | 0 | 5 (10) | 322 |
 | Soroswap pair `2adfed2` | 0 | 5 (15) | 273 |
 | Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 3 (5) | 283 |
 | Curve StableSwap, published test build v0.1.0, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
-| `fixtures/naive-pool`, broken on purpose | **9** (19) | 0 | 269 |
+| `fixtures/naive-pool`, broken on purpose | **12** (24) | 0 | 308 |
 
-Each row comes from one command. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
+Each row comes from one command. A pool with an exact-output swap gets 332 checks, one without gets 288. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
 
 ## How it works
 
@@ -170,7 +198,7 @@ For each token, the harness sets up a fresh pool that pairs it with a plain SAC 
 |---|---|
 | The pool code: the compiled Comet and Soroswap wasm from their public repositories, and Curve's published test build, at pinned commits | The network: everything runs on the soroban-sdk test host, not a validator |
 | Two Stellar Asset Contracts, with authorization revoke and clawback | The zoo tokens: our own SEP-41 contract, which misbehaves on purpose |
-| The testnet demo: our naive pool, really broken by one transaction on testnet | Prices: I3 values a trader's holdings at the pool's own spot price before the sequence |
+| The testnet demo: two of our naive pools, each really broken by one transaction on testnet | Prices: I3 values a trader's holdings at the pool's own spot price before the sequence |
 
 ## What it tests
 
@@ -205,7 +233,7 @@ Checked right after every pool action, before anything can resync the books:
 
 ### Sequences
 
-`matrix` runs a fixed set of sequences per token: a swap round trip, same-token swaps, zero and negative amounts, a deposit and full withdrawal, a direct donation followed by a resync, a swap of more than the trader holds, an upward rebase followed by `skim`, a balance drop (rebase down, seizure or clawback), and a trader blocked by the issuer. `fuzz` plays random sequences from a seed and prints the seed, so any failure replays exactly.
+`matrix` runs a fixed set of sequences per token: a swap round trip, same-token swaps, zero and negative amounts, a deposit and full withdrawal, a direct donation followed by a resync, a swap of more than the trader holds, exact-output swaps with an oversized and a normal maximum, an upward rebase followed by `skim`, a balance drop (rebase down, seizure or clawback), and a trader blocked by the issuer. A sequence is skipped when the token has no such issuer power or the pool has no such swap. `fuzz` plays random sequences from a seed and prints the seed, so any failure replays exactly.
 
 ### Results labels
 
@@ -226,7 +254,8 @@ Inputs, outputs and security notes are in [`docs/github-action.md`](docs/github-
 
 ## Limits
 
-- **Aquarius is not tested.** Its contract source is not public, so there is no wasm to load and no adapter. The token side of that incident is in the zoo: `transfer_returns_quietly` accepts a negative transfer and moves nothing. The pool side is not covered. It was an oversized maximum in an exact-output swap, and shoal only sends exact-input swaps. `zero_and_negative` sends zero and negative amounts directly.
+- **Aquarius itself is not tested.** Its contract source is not public, and there is no adapter for it. shoal tests the bug class instead, rebuilt from the public post-mortem: the token side is `transfer_returns_quietly`, and the pool side is an oversized maximum in `exact_output_swap`. Our naive pool has that bug on purpose. Of the pools tested here, only Comet has an exact-output swap to call, and it passes.
+- **Fuzzing sends exact-input swaps only.** Exact-output swaps run in the fixed sequences, so published seeds still replay the same way.
 - **Authorization is not tested.** The harness approves every `require_auth` call, so a pool that forgets one still passes. Use a static scanner or a review for that.
 - **The fuzzing is simple.** It is a seeded random walk over a fixed set of actions with a small xorshift generator. No coverage guidance and no shrinking.
 - **Curve: no public source, tested from published wasm.** Curve has not published its Soroban source. shoal tests Curve's published test build (v0.1.0, from the `curvefi/curve-frontend` fixtures at `5e9a846`), deployed through Curve's own factory. The first mainnet pool runs a different build: its hash differs and its source is not public either. Tokens are declared as plain (asset type 0), since the test build does not deploy rebasing (type 2) pools.
@@ -245,10 +274,10 @@ Run shoal locally, or on testnet against contracts you deployed. Do not point it
 crates/zoo/            the token zoo (SEP-41, one class per deployment)
 crates/harness/        adapters, invariants, scenario runner, fuzz, reports
 crates/cli/            the shoal command
-fixtures/naive-pool/   our own pool with the same-token bug, for the testnet demo
+fixtures/naive-pool/   our own pool with two swap bugs, for the testnet demo
 targets/               third-party wasm with LICENSE and SOURCE.md
-scripts/               build-targets.sh, deploy-testnet.sh, live-demo.sh
-docs/                  results, reports, hardening guide, architecture
+scripts/               build-targets.sh, deploy-testnet.sh, live-demo.sh, mainnet-survey.py
+docs/                  results, reports, market counts, hardening guide, architecture
 assets/                logo, banner, icons and the README image
 site/                  the website and its docs page, built from this README and the reports
 action.yml             the GitHub Action

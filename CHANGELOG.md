@@ -7,6 +7,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - The GitHub Action takes a `layout` input.
+- The `exact_output_swap` sequence, for pools with an exact-output swap (Comet and the naive pool). It sends an oversized maximum, the bug class behind the Aquarius drain of 2026-12-06. Those pools now get 332 checks instead of 288.
+- The naive pool has a second deliberate bug, an unchecked maximum in `swap_exact_out`, and `shoal demo` shows shoal finding it.
+- `scripts/live-demo.sh oversized-max` breaks a second testnet pool of ours with one transaction.
+- `docs/market.md` and `scripts/mainnet-survey.py` count the pools and tokens on mainnet from public data.
 
 ### Changed
 
@@ -16,7 +20,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - A corrupt wasm, or one whose constructor does not fit the adapter, is a setup error instead of a panic.
 - `fuzz` with zero steps or zero runs is a usage error. Zero steps used to report PASS.
-- The README and the hardening guide no longer say `zero_and_negative` covers the pool side of the Aquarius incident, and Limits says authorization is not tested.
+- The README and the hardening guide no longer say `zero_and_negative` covers the pool side of the Aquarius incident. Limits says authorization is not tested.
 
 ## [0.3.0] - 2026-12-21
 
