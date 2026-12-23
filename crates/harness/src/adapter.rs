@@ -1,5 +1,8 @@
 //! The interface every pool under test is driven through.
 
+use std::panic::AssertUnwindSafe;
+
+use soroban_env_host::testutils::call_with_suppressed_panic_hook;
 use soroban_sdk::{Address, Env};
 
 use crate::{
@@ -121,16 +124,26 @@ impl AdapterKind {
         amounts: &[i128],
     ) -> Result<Box<dyn PoolAdapter>, CallError> {
         self.check_weights(weights)?;
-        Ok(match self {
-            AdapterKind::BalancerV1 => {
-                Box::new(BalancerV1::setup(env, wasm, tokens, weights, lp, amounts)?)
-            }
-            AdapterKind::UniV2Pair => Box::new(UniV2Pair::setup(env, wasm, tokens, lp, amounts)?),
-            AdapterKind::NaivePool => Box::new(NaivePool::setup(env, wasm, tokens, lp, amounts)?),
-            AdapterKind::CurveStableSwap => {
-                Box::new(CurveStableSwap::setup(env, wasm, tokens, lp, amounts)?)
-            }
-        })
+        // Registering a contract has no fallible variant in the SDK: it panics
+        // on a malformed wasm and on constructor arguments that do not fit.
+        let build = || -> Result<Box<dyn PoolAdapter>, CallError> {
+            Ok(match self {
+                AdapterKind::BalancerV1 => {
+                    Box::new(BalancerV1::setup(env, wasm, tokens, weights, lp, amounts)?)
+                }
+                AdapterKind::UniV2Pair => {
+                    Box::new(UniV2Pair::setup(env, wasm, tokens, lp, amounts)?)
+                }
+                AdapterKind::NaivePool => {
+                    Box::new(NaivePool::setup(env, wasm, tokens, lp, amounts)?)
+                }
+                AdapterKind::CurveStableSwap => {
+                    Box::new(CurveStableSwap::setup(env, wasm, tokens, lp, amounts)?)
+                }
+            })
+        };
+        call_with_suppressed_panic_hook(AssertUnwindSafe(build))
+            .unwrap_or_else(|_| Err(format!("the wasm does not load as a {} pool", self.name())))
     }
 }
 

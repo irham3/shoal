@@ -180,7 +180,9 @@ fn exit_for(rows: &[Row]) -> ExitCode {
     if count(Status::Fail) > 0 {
         ExitCode::from(1)
     } else if count(Status::Pass) + count(Status::KnownDesign) == 0 {
-        eprintln!("error: no invariant was checked. Does --adapter match this pool wasm?");
+        eprintln!(
+            "error: no invariant was checked. Is the wasm intact, and does --adapter match it?"
+        );
         ExitCode::from(2)
     } else {
         ExitCode::SUCCESS
@@ -330,6 +332,9 @@ fn fuzz(args: &Args) -> Result<ExitCode, String> {
     let seed: u64 = args.number("seed", 1)?;
     let steps: usize = args.number("steps", 40)?;
     let runs: u64 = args.number("runs", 1)?;
+    if steps == 0 || runs == 0 {
+        return Err("--steps and --runs must be at least 1".into());
+    }
     let end = seed
         .checked_add(runs)
         .ok_or("--seed plus --runs is too large")?;
