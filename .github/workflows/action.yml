@@ -25,6 +25,14 @@ jobs:
           target: targets/comet-d2fa3a4b.wasm
           report-dir: report-fixed
 
+      - name: Fixed Comet passes with uneven weights
+        uses: ./
+        with:
+          adapter: balancer-v1
+          target: targets/comet-d2fa3a4b.wasm
+          layout: 80/20
+          report-dir: report-weighted
+
       - name: Naive pool fails the job
         id: naive
         continue-on-error: true
