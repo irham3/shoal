@@ -11,6 +11,7 @@ publish = false
 
 [workspace.dependencies]
 soroban-sdk = "30.0.0"
+soroban-env-host = "30.0.1"
 shoal-zoo = { path = "crates/zoo" }
 shoal-naive-pool = { path = "fixtures/naive-pool" }
 shoal-harness = { path = "crates/harness" }

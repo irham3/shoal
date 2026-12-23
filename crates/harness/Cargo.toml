@@ -11,6 +11,7 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+soroban-env-host = { workspace = true, features = ["testutils"] }
 soroban-sdk = { workspace = true, features = ["testutils"] }
 shoal-zoo = { workspace = true, features = ["testutils"] }
 shoal-naive-pool = { workspace = true, features = ["testutils"] }

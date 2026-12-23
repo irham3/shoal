@@ -13,6 +13,10 @@ inputs:
     description: Path to the compiled pool wasm, relative to the workspace. Not needed for naive-pool.
     required: false
     default: ""
+  layout:
+    description: Pool layout. One of 50/50, 80/20, 3x33. The last two need an adapter that supports them.
+    required: false
+    default: 50/50
   version:
     description: >-
       Release tag to download (for example v0.3.0). Leave empty to build shoal
@@ -82,11 +86,12 @@ runs:
       env:
         ADAPTER: ${{ inputs.adapter }}
         TARGET: ${{ inputs.target }}
+        LAYOUT: ${{ inputs.layout }}
         REPORT_DIR: ${{ inputs.report-dir }}
       run: |
         set -uo pipefail
         mkdir -p "$REPORT_DIR"
-        args=(matrix --adapter "$ADAPTER" --md "$REPORT_DIR/report.md" --json "$REPORT_DIR/report.json")
+        args=(matrix --adapter "$ADAPTER" --layout "$LAYOUT" --md "$REPORT_DIR/report.md" --json "$REPORT_DIR/report.json")
         [[ -n "$TARGET" ]] && args+=(--target "$TARGET")
         code=0
         shoal "${args[@]}" || code=$?

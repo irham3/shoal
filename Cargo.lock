@@ -1639,6 +1639,7 @@ version = "0.3.0"
 dependencies = [
  "shoal-naive-pool",
  "shoal-zoo",
+ "soroban-env-host",
  "soroban-sdk",
 ]
 
