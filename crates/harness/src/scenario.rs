@@ -31,6 +31,14 @@ pub enum Side {
 pub enum Action {
     /// Trader sells `units` of `from` for `to`. `from == to` is a same-token swap.
     Swap { from: Side, to: Side, units: i128 },
+    /// Trader buys `units` of `to`, paying at most `max_units` of `from`.
+    /// `None` names the largest maximum the pool's argument type can hold.
+    SwapExactOut {
+        from: Side,
+        to: Side,
+        units: i128,
+        max_units: Option<i128>,
+    },
     /// Trader adds `units` of each token.
     Deposit { units: i128 },
     /// Trader removes `share_bps` of their liquidity.
@@ -50,9 +58,10 @@ pub enum Action {
 }
 
 impl Action {
-    /// Whether the subject token supports this action.
-    fn applies_to(self, subject: Subject, asset: &Asset) -> bool {
+    /// Whether the pool and its subject token support this action.
+    fn applies_to(self, pool: &dyn PoolAdapter, subject: Subject, asset: &Asset) -> bool {
         match self {
+            Action::SwapExactOut { .. } => pool.exact_out().is_some(),
             Action::Grow { .. } => asset.can_grow(),
             Action::Shrink { .. } => asset.can_shrink(subject),
             Action::BlockTrader { .. } => asset.can_block(subject),
@@ -64,6 +73,16 @@ impl Action {
     pub fn describe(self) -> String {
         match self {
             Action::Swap { from, to, units } => format!("swap {units} {from:?}->{to:?}"),
+            Action::SwapExactOut {
+                from,
+                to,
+                units,
+                max_units,
+            } => {
+                let max =
+                    max_units.map_or("an oversized maximum".into(), |max| format!("max {max}"));
+                format!("swap {from:?}->{units} {to:?} with {max}")
+            }
             Action::Deposit { units } => format!("deposit {units}+{units}"),
             Action::Withdraw { share_bps } => format!("withdraw {share_bps}bps"),
             Action::Donate { side, units } => format!("donate {units} {side:?}"),
@@ -81,6 +100,7 @@ impl Action {
         match self {
             Action::Swap { from, to, .. } if from == to => "same-token swap",
             Action::Swap { .. } => "swap",
+            Action::SwapExactOut { .. } => "exact-output swap",
             Action::Deposit { .. } => "deposit",
             Action::Withdraw { .. } => "withdraw",
             Action::Donate { .. } => "donation",
@@ -92,11 +112,16 @@ impl Action {
         }
     }
 
+    fn is_swap(self) -> bool {
+        matches!(self, Action::Swap { .. } | Action::SwapExactOut { .. })
+    }
+
     fn is_pool_action(self) -> bool {
-        matches!(
-            self,
-            Action::Swap { .. } | Action::Deposit { .. } | Action::Withdraw { .. } | Action::Skim
-        )
+        self.is_swap()
+            || matches!(
+                self,
+                Action::Deposit { .. } | Action::Withdraw { .. } | Action::Skim
+            )
     }
 }
 
@@ -108,7 +133,7 @@ pub struct Sequence {
 }
 
 /// The fixed sequences `matrix` runs for every subject. Sequences that need
-/// an issuer power the subject lacks are skipped.
+/// an issuer power the subject lacks, or a swap the pool lacks, are skipped.
 pub fn fixed_sequences() -> Vec<Sequence> {
     use Action::*;
     use Side::*;
@@ -194,6 +219,29 @@ pub fn fixed_sequences() -> Vec<Sequence> {
                 to: Other,
                 units: 2 * TRADER_UNITS,
             }],
+        ),
+        seq(
+            "exact_output_swap",
+            vec![
+                SwapExactOut {
+                    from: Subject,
+                    to: Other,
+                    units: 50,
+                    max_units: None,
+                },
+                SwapExactOut {
+                    from: Subject,
+                    to: Other,
+                    units: 50,
+                    max_units: Some(500),
+                },
+                SwapExactOut {
+                    from: Other,
+                    to: Subject,
+                    units: 50,
+                    max_units: Some(500),
+                },
+            ],
         ),
         seq(
             "rebase_up",
@@ -458,6 +506,22 @@ impl World {
                     self.amount(from, units),
                 )
                 .map(|_| ()),
+            Action::SwapExactOut {
+                from,
+                to,
+                units,
+                max_units,
+            } => self
+                .pool
+                .exact_out()
+                .ok_or("the pool has no exact-output swap")?
+                .swap_exact_out(
+                    trader,
+                    self.index(from),
+                    self.index(to),
+                    self.amount(to, units),
+                    max_units.map(|max| self.amount(from, max)),
+                ),
             Action::Deposit { units } => self.pool.deposit(trader, &self.units_each(units)),
             Action::Withdraw { share_bps } => self.pool.withdraw(trader, share_bps),
             Action::Donate { side, units } => {
@@ -573,7 +637,8 @@ impl Recorder {
 
 /// Runs `sequence` against a fresh pool built from `wasm` with `subject` as
 /// one of its tokens, placed as `placement` says. Returns `None` when the
-/// sequence needs an issuer power the subject does not have.
+/// sequence needs an issuer power the subject, or a swap the pool, does not
+/// have.
 pub fn run(
     kind: AdapterKind,
     wasm: &[u8],
@@ -605,7 +670,7 @@ pub fn run(
         && !sequence
             .actions
             .iter()
-            .all(|a| a.applies_to(subject, &subject_asset))
+            .all(|a| a.applies_to(&*world.pool, subject, &subject_asset))
     {
         return None;
     }
@@ -619,7 +684,7 @@ pub fn run(
     let weights = placement.layout.weights();
 
     for (step, action) in sequence.actions.iter().copied().enumerate() {
-        if !action.applies_to(subject, &subject_asset) {
+        if !action.applies_to(&*world.pool, subject, &subject_asset) {
             continue;
         }
         let label = format!("step {}: {}", step + 1, action.describe());
@@ -646,7 +711,7 @@ pub fn run(
                 format!("{label}: held minus recorded went from {gap_before:?} to {gap_after:?}"),
             );
         }
-        if matches!(action, Action::Swap { .. }) {
+        if action.is_swap() {
             if let Some(before) = price_before {
                 // StableSwap: K is not a product, so I2 is the pool's own
                 // virtual price, which a swap's fee can only raise.

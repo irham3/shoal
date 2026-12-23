@@ -1,6 +1,6 @@
 [package]
 name = "shoal-naive-pool"
-description = "A two-token pool with a same-token swap bug, kept on purpose as a test target"
+description = "A two-token pool with two swap bugs, kept on purpose as a test target"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

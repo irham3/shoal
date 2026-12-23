@@ -3,7 +3,7 @@
 use soroban_sdk::{contractclient, Address, Env, Vec as HostVec};
 
 use crate::{
-    adapter::{call_error, Accounting, CallError, PoolAdapter},
+    adapter::{call_error, exports, Accounting, CallError, ExactOut, PoolAdapter},
     asset::Asset,
 };
 
@@ -39,6 +39,15 @@ pub trait Comet {
         max_price: i128,
         user: Address,
     ) -> (i128, i128);
+    fn swap_exact_amount_out(
+        env: Env,
+        token_in: Address,
+        max_amount_in: i128,
+        token_out: Address,
+        token_amount_out: i128,
+        max_price: i128,
+        user: Address,
+    ) -> (i128, i128);
     fn get_balance(env: Env, token: Address) -> i128;
     fn get_total_supply(env: Env) -> i128;
     fn balance(env: Env, id: Address) -> i128;
@@ -49,6 +58,7 @@ pub struct BalancerV1 {
     env: Env,
     pool: Address,
     tokens: Vec<Asset>,
+    has_exact_out: bool,
 }
 
 impl BalancerV1 {
@@ -76,6 +86,7 @@ impl BalancerV1 {
             env: env.clone(),
             pool,
             tokens,
+            has_exact_out: exports(wasm, "swap_exact_amount_out"),
         })
     }
 
@@ -138,6 +149,10 @@ impl PoolAdapter for BalancerV1 {
         Ok(out)
     }
 
+    fn exact_out(&self) -> Option<&dyn ExactOut> {
+        self.has_exact_out.then_some(self as &dyn ExactOut)
+    }
+
     fn deposit(&self, user: &Address, amounts: &[i128]) -> Result<(), CallError> {
         let books = self.books();
         let supply = self.client().get_total_supply();
@@ -185,6 +200,30 @@ impl PoolAdapter for BalancerV1 {
 
     fn skim(&self, _to: &Address) -> Option<Result<(), CallError>> {
         None
+    }
+}
+
+impl ExactOut for BalancerV1 {
+    fn swap_exact_out(
+        &self,
+        user: &Address,
+        token_in: usize,
+        token_out: usize,
+        amount_out: i128,
+        max_in: Option<i128>,
+    ) -> Result<(), CallError> {
+        self.client()
+            .try_swap_exact_amount_out(
+                &self.tokens[token_in].address,
+                &max_in.unwrap_or(i128::MAX),
+                &self.tokens[token_out].address,
+                &amount_out,
+                &i128::MAX,
+                user,
+            )
+            .map_err(call_error)?
+            .map_err(call_error)?;
+        Ok(())
     }
 }
 
