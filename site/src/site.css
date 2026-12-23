@@ -117,6 +117,7 @@ time { white-space: nowrap; }
 .replay:focus-visible, .copy:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 
 /* gauge */
+.gauge-next { margin-top: clamp(8px, 3svh, 28px); max-width: 56ch; font-size: clamp(14px, 2.4svh, 17px); line-height: 1.4; }
 .gauge-links { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: clamp(8px, 3svh, 28px); }
 .gauge-links a { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; min-height: 32px; }
 .gauge { height: 240svh; margin-bottom: 34svh; }
@@ -179,6 +180,8 @@ time { white-space: nowrap; }
 .shore { color: var(--ink); padding: 24svh var(--gutter) 34px; min-height: 94svh; display: flex; flex-direction: column; }
 .start { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(20px, 5vw, 80px); align-items: start; }
 .start h2 { font-size: clamp(32px, 5.6vw, 88px); line-height: .98; letter-spacing: -.035em; }
+.gauge-next a, .market a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.market { margin-top: clamp(20px, 2.6vw, 36px); max-width: 34ch; line-height: 1.45; }
 .ways .ways-list { all: unset; display: flex; flex-wrap: wrap; gap: 4px 26px; }
 .ways .way { all: unset; box-sizing: border-box; position: relative; min-height: 46px; display: flex; align-items: center; font-weight: 600; font-size: 18px; cursor: pointer; transition: padding .3s; }
 .way[data-state="active"] { font-weight: 800; padding-left: 50px; }
@@ -249,7 +252,9 @@ footer > p { max-width: 56ch; }
   .detail-body { flex: none; }
   .detail-rule { display: none; }
   .gauge-pin { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 20px; }
-  .gauge ol { display: block; position: relative; min-height: 124px; margin-top: 14px; }
+  .gauge ol { display: block; position: relative; min-height: 80px; margin-top: 14px; }
+  .gauge-next { margin-top: 0; }
+  .staff-wrap { gap: 34px; }
   .gauge li { position: absolute; inset: 0 0 auto; grid-template-columns: 1fr; font-size: 16px; opacity: 0; transition: opacity .3s; }
   .gauge li[data-on="true"] { opacity: 1; }
   .staff, .gap-sum { margin-left: 0; }

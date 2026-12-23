@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import data from "virtual:reports";
+import { ABSENT, COLUMN_HEADS } from "./words";
 
-export const COLUMNS = 28;
 export const ROWS = 11;
 export const FISH = data.slots.length;
-const GROUPS = COLUMNS / 4;
+const GROUPS = COLUMN_HEADS.length;
+const COLUMNS = GROUPS * 4;
 
 type Slot = { row: number; col: number };
 const SLOTS: Slot[] = data.slots.map(([row, col]) => ({ row, col }));
@@ -287,6 +288,8 @@ export class Sea {
   private scale = new Float32Array(FISH).fill(1);
   private fail = new Float32Array(FISH);
   private known = new Float32Array(FISH);
+  /** 1 in the grid, 0 for a check the current pool has no function for. */
+  private present = new Float32Array(FISH).fill(1);
   private delay = new Float32Array(FISH);
   private swim = new Float32Array(FISH);
   private pool: PoolId = 0;
@@ -593,6 +596,8 @@ export class Sea {
       this.fail[i] += (Math.max(wantFail, lone) - this.fail[i]) * quick;
       this.known[i] += ((arrived ? Number(verdict === KNOWN) : this.known[i]) - this.known[i]) * quick;
 
+      if (arrived) this.present[i] += (Number(verdict !== ABSENT) - this.present[i]) * quick;
+
       let heading: number;
       if (p >= 0.995) {
         heading = arrived ? (verdict === FAIL ? Math.PI : verdict === KNOWN ? -0.95 : 0) : this.angle[i];
@@ -613,7 +618,7 @@ export class Sea {
         const effort = p > 0.99 ? 3.2 + this.fail[i] * 5 : 5 + Math.hypot(this.vx[i], this.vy[i]) * 0.045;
         this.swim[i] += dt * effort;
       }
-      this.pose.setXYZW(i, px, py, this.angle[i], (free + (inGrid - free) * p) * this.scale[i] * afloat);
+      this.pose.setXYZW(i, px, py, this.angle[i], (free + (inGrid - free) * p) * this.scale[i] * this.present[i] * afloat);
       this.look.setXYZW(i, this.swim[i], height * (1 - p) + 0.12, this.fail[i], this.known[i]);
     }
     this.pose.needsUpdate = true;

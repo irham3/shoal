@@ -8,13 +8,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Fish } from "@/components/Fish";
 import data from "virtual:reports";
 import type { Sea } from "../sea";
-import { COLUMN_HEADS, describe, INVARIANTS, TOKENS } from "../words";
+import { ABSENT, COLUMN_HEADS, describe, INVARIANTS, TOKENS } from "../words";
 
 const STORIES = [
   { title: "Nine checks fail. It is one bug.", text: "This Comet build was exploited in August 2026. Every red fish sits in the same column." },
-  { title: "The fix swims straight", text: "Same 288 checks on the patched build. Nothing fails." },
+  { title: "The fix swims straight", text: `Same ${data.pools[1].summary.checks} checks on the patched build. Nothing fails.` },
 ];
-const VERDICTS = ["Pass", "Fail", "Known design"];
+const VERDICTS = ["Pass", "Fail", "Known design", "Not run"];
 const slotAt = (row: number, col: number) => data.slots.findIndex((s) => s[0] === row && s[1] === col);
 const FIRST = slotAt(1, 4);
 
@@ -30,7 +30,7 @@ function Detail({ pool, fish }: { pool: number; fish: number }) {
           <code>{check.detail || "Held at every step of the sequence."}</code>
         </motion.div>
       </AnimatePresence>
-      <CopyButton value={check.command} showLabel labels={{ copy: "Copy replay command" }} className="replay" />
+      {check.verdict !== ABSENT && <CopyButton value={check.command} showLabel labels={{ copy: "Copy replay command" }} className="replay" />}
     </div>
   );
 }
@@ -93,13 +93,13 @@ export function Checks({ sea }: { sea: Sea | null }) {
         <div className="tank">
           <div className="heads" aria-hidden="true">
             {COLUMN_HEADS.map((head, i) => (
-              <span key={head} data-on={judged && Math.floor(col / 4) === i} style={{ left: `${((i + 0.1) / 7) * 100}%` }}>{head}</span>
+              <span key={head} data-on={judged && Math.floor(col / 4) === i} style={{ left: `${((i + 0.1) / COLUMN_HEADS.length) * 100}%` }}>{head}</span>
             ))}
           </div>
           <div className="rows" aria-hidden="true">
             {TOKENS.map((t, i) => <span key={t.id} data-on={judged && row === i}>{t.name}</span>)}
           </div>
-          <div className="grid" data-grid role="group" tabIndex={0} aria-label="288 checks, 11 token behaviors by 7 groups of sequences. Use the arrow keys to read one." onPointerMove={point} onPointerDown={point} onKeyDown={steer} />
+          <div className="grid" data-grid role="group" tabIndex={0} aria-label={`${summary.checks} checks, ${TOKENS.length} token behaviors by ${COLUMN_HEADS.length} groups of sequences. Use the arrow keys to read one.`} onPointerMove={point} onPointerDown={point} onKeyDown={steer} />
           <Detail pool={pool} fish={fish} />
         </div>
       </div>
@@ -108,8 +108,8 @@ export function Checks({ sea }: { sea: Sea | null }) {
 }
 
 function verdictLine(pool: number) {
-  const { fail, fail_root_causes: causes, known_design: known } = data.pools[pool].summary;
-  if (fail) return `${fail} of 288 checks fail, from ${causes} ${causes === 1 ? "bug" : "bugs"}.`;
+  const { checks, fail, fail_root_causes: causes, known_design: known } = data.pools[pool].summary;
+  if (fail) return `${fail} of ${checks} checks fail, from ${causes} root ${causes === 1 ? "cause" : "causes"}.`;
   return `Nothing fails. ${known} checks hit a documented design limit.`;
 }
 

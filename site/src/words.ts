@@ -27,12 +27,16 @@ export const SEQUENCES: Record<string, string> = {
   deposit_withdraw: "Deposit, then withdraw",
   donation: "Tokens sent in for free",
   overdraft_swap: "Swap more than you own",
+  exact_output_swap: "Name the amount out, oversize the maximum",
   balance_drop: "Issuer lowers the balance",
   blocked_trader: "Issuer blocks the trader",
   rebase_up: "Issuer raises the balance",
 };
 
-export const COLUMN_HEADS = ["Swap, back", "Same token", "Zero, minus", "Deposit", "Donation", "Overdraft", "Issuer acts"];
+/** The verdict of a check the pool has no function for. */
+export const ABSENT = 3;
+
+export const COLUMN_HEADS = ["Swap, back", "Same token", "Zero, minus", "Deposit", "Donation", "Overdraft", "Exact out", "Issuer acts"];
 
 export const INVARIANTS = [
   "The books match what the pool holds",
