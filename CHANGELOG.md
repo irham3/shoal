@@ -4,6 +4,20 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- The GitHub Action takes a `layout` input.
+
+### Changed
+
+- Page titles and descriptions on the site start with a capital letter and use `|` as the separator.
+
+### Fixed
+
+- A corrupt wasm, or one whose constructor does not fit the adapter, is a setup error instead of a panic.
+- `fuzz` with zero steps or zero runs is a usage error. Zero steps used to report PASS.
+- The README and the hardening guide no longer say `zero_and_negative` covers the pool side of the Aquarius incident, and Limits says authorization is not tested.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
