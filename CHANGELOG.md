@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 
 - The GitHub Action takes a `layout` input.
@@ -81,7 +83,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Testnet deployment of the zoo and the naive pool, with a live demo script.
 - Release workflow with macOS arm64 and Linux x86_64 binaries and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/irham3/shoal/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/irham3/shoal/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/irham3/shoal/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/irham3/shoal/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/irham3/shoal/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/irham3/shoal/compare/v0.1.0...v0.2.0
