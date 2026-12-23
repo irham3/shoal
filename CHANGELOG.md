@@ -4,9 +4,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 
 - The GitHub Action takes a `layout` input.
+- The `exact_output_swap` sequence, for pools with an exact-output swap (Comet and the naive pool). It sends an oversized maximum, the bug class behind the Aquarius drain of 2026-12-06. Those pools now get 332 checks instead of 288.
+- The naive pool has a second deliberate bug, an unchecked maximum in `swap_exact_out`, and `shoal demo` shows shoal finding it.
+- `scripts/live-demo.sh oversized-max` breaks a second testnet pool of ours with one transaction.
+- `docs/market.md` and `scripts/mainnet-survey.py` count the pools and tokens on mainnet from public data.
 
 ### Changed
 
@@ -16,7 +22,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - A corrupt wasm, or one whose constructor does not fit the adapter, is a setup error instead of a panic.
 - `fuzz` with zero steps or zero runs is a usage error. Zero steps used to report PASS.
-- The README and the hardening guide no longer say `zero_and_negative` covers the pool side of the Aquarius incident, and Limits says authorization is not tested.
+- The README and the hardening guide no longer say `zero_and_negative` covers the pool side of the Aquarius incident. Limits says authorization is not tested.
 
 ## [0.3.0] - 2026-12-21
 
@@ -77,7 +83,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Testnet deployment of the zoo and the naive pool, with a live demo script.
 - Release workflow with macOS arm64 and Linux x86_64 binaries and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/irham3/shoal/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/irham3/shoal/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/irham3/shoal/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/irham3/shoal/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/irham3/shoal/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/irham3/shoal/compare/v0.1.0...v0.2.0

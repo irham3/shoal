@@ -39,6 +39,11 @@ pub trait PoolAdapter {
         amount: i128,
     ) -> Result<i128, CallError>;
 
+    /// The pool's exact-output swap, if it has one.
+    fn exact_out(&self) -> Option<&dyn ExactOut> {
+        None
+    }
+
     /// Adds liquidity worth up to `amounts` of each token.
     fn deposit(&self, user: &Address, amounts: &[i128]) -> Result<(), CallError>;
 
@@ -60,6 +65,21 @@ pub trait PoolAdapter {
     fn virtual_price(&self) -> Option<i128> {
         None
     }
+}
+
+/// Pools where the trader names the amount to receive and a maximum to pay.
+pub trait ExactOut {
+    /// Buys `amount_out` of token `token_out`, paying at most `max_in` of
+    /// token `token_in`. `None` sends the largest maximum the pool's argument
+    /// type can hold, far beyond any balance.
+    fn swap_exact_out(
+        &self,
+        user: &Address,
+        token_in: usize,
+        token_out: usize,
+        amount_out: i128,
+        max_in: Option<i128>,
+    ) -> Result<(), CallError>;
 }
 
 /// The adapters the CLI knows by name.
@@ -145,6 +165,14 @@ impl AdapterKind {
         call_with_suppressed_panic_hook(AssertUnwindSafe(build))
             .unwrap_or_else(|_| Err(format!("the wasm does not load as a {} pool", self.name())))
     }
+}
+
+/// Whether a compiled contract exports `function`. Contract wasm carries its
+/// function names as plain text, so an older build without one is told apart
+/// from a build that rejects the call.
+pub fn exports(wasm: &[u8], function: &str) -> bool {
+    wasm.windows(function.len())
+        .any(|bytes| bytes == function.as_bytes())
 }
 
 /// Splits the tokens of a pool that only takes two, or explains why not.

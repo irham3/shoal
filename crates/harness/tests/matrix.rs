@@ -124,6 +124,15 @@ fn curve_test_build_has_no_fail_rows() {
 fn naive_pool_fixture_fails() {
     let rows = matrix(AdapterKind::NaivePool, "", &[]);
     assert!(has(&rows, Status::Fail, "same_token_swap", "I1"));
+    // The oversized maximum pays only where the token ignores negative
+    // transfers, and it must read as a trader gain, not just a books gap.
+    let quiet_gain = rows.iter().any(|r| {
+        r.status == Status::Fail
+            && r.sequence == "exact_output_swap"
+            && r.invariant == "I3"
+            && r.subject == "transfer_returns_quietly"
+    });
+    assert!(quiet_gain);
 }
 
 #[test]

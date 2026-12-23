@@ -1,5 +1,5 @@
-//! A two-token constant-product pool with its own books and a same-token swap
-//! bug, kept on purpose. Test target only: see README.md.
+//! A two-token constant-product pool with its own books and two swap bugs, kept
+//! on purpose. Test target only: see README.md.
 #![no_std]
 
 use soroban_sdk::{
@@ -19,6 +19,7 @@ pub enum PoolError {
     InsufficientShares = 3,
     Slippage = 4,
     EmptyPool = 5,
+    SameToken = 6,
 }
 
 #[contracttype]
@@ -126,6 +127,46 @@ impl NaivePool {
         set_reserve(&env, &token_in, reserve_in + amount_in);
         set_reserve(&env, &token_out, reserve_out - out);
         out
+    }
+
+    /// Buys `amount_out` of `token_out` for at most `max_in` of `token_in`:
+    /// takes the maximum up front and refunds what the swap did not use.
+    ///
+    /// BUG, kept on purpose: `max_in` is unsigned and nothing checks that it
+    /// fits the signed amounts tokens use. An oversized maximum turns into a
+    /// negative transfer, and so does the refund. A token that quietly ignores
+    /// negative transfers then lets the trader pay nothing. The fix is one
+    /// line; see docs/hardening.md.
+    pub fn swap_exact_out(
+        env: Env,
+        user: Address,
+        token_in: Address,
+        token_out: Address,
+        amount_out: i128,
+        max_in: u128,
+    ) -> i128 {
+        user.require_auth();
+        bump(&env);
+        check_pool_token(&env, &token_in);
+        check_pool_token(&env, &token_out);
+        if token_in == token_out {
+            panic_with_error!(&env, PoolError::SameToken);
+        }
+        let reserve_in = reserve(&env, &token_in);
+        let reserve_out = reserve(&env, &token_out);
+        if amount_out <= 0 || amount_out >= reserve_out {
+            panic_with_error!(&env, PoolError::NonPositiveAmount);
+        }
+        let paid = reserve_in * amount_out * 1000 / ((reserve_out - amount_out) * 997) + 1;
+        if paid as u128 > max_in {
+            panic_with_error!(&env, PoolError::Slippage);
+        }
+        pull(&env, &token_in, &user, max_in as i128);
+        push(&env, &token_in, &user, (max_in - paid as u128) as i128);
+        push(&env, &token_out, &user, amount_out);
+        set_reserve(&env, &token_in, reserve_in + paid);
+        set_reserve(&env, &token_out, reserve_out - amount_out);
+        paid
     }
 
     /// Sets the books to the pool's token balances. Anyone can call it.

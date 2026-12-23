@@ -30,7 +30,10 @@ export function Shore() {
   return (
     <div className="shore" data-shore>
       <section className="start" data-calm id="start" aria-labelledby="start-h">
-        <h2 id="start-h">Now test your pool</h2>
+        <div>
+          <h2 id="start-h">Now test your pool</h2>
+          <p className="market">1,049 pool contracts have been seen on Stellar mainnet. 486 of them have changed code at least once. <a href={`${REPO}/blob/main/docs/market.md`}>How we counted</a></p>
+        </div>
         <Tabs value={way} onValueChange={setWay} className="ways">
           <TabsList className="ways-list" aria-label="Ways to run shoal">
             {WAYS.map((w) => (

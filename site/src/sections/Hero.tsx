@@ -38,7 +38,7 @@ export function Hero({ sea }: { sea: Sea | null }) {
       <div className="hero-copy">
         <div className="hero-words" data-calm>
           <SplitTitle text="Test your Soroban pool with tokens that misbehave" className="hero-title" />
-          <p>One command runs 288 checks on your compiled pool and shows which rule breaks.</p>
+          <p>One command runs up to 332 checks on your compiled pool and shows which rule breaks.</p>
         </div>
         <div className="hero-side" data-calm>
           <Tabs defaultValue="unix" className="install">

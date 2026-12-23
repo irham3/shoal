@@ -30,7 +30,7 @@ jobs:
 | `adapter` | yes | | `balancer-v1`, `univ2-pair`, `curve-stableswap` or `naive-pool` |
 | `target` | except for `naive-pool` | | Path to the compiled pool wasm, relative to the workspace |
 | `layout` | no | `50/50` | `50/50`, `80/20` (balancer-v1) or `3x33` (balancer-v1 and curve-stableswap) |
-| `version` | no | empty | A release tag such as `v0.3.0` to download a prebuilt binary (Linux and macOS). Empty builds shoal from the action's own source, which takes a few minutes the first time. |
+| `version` | no | empty | A release tag such as `v0.4.0` to download a prebuilt binary (Linux and macOS). Empty builds shoal from the action's own source, which takes a few minutes the first time. |
 | `report-dir` | no | `shoal-report` | Where `report.md` and `report.json` are written |
 
 ## Outputs

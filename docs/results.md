@@ -2,16 +2,16 @@
 
 Every row below comes from one command run in a fresh clone. Reports group the rows that are not PASS by root cause: one bug that shows up with many token classes is one FAIL root cause covering many rows. The full reports, with a replay command for every root cause and every row, are in [`docs/reports/`](reports/).
 
-A matrix run plays the fixed sequences against a pool seeded with each token behavior (the zoo classes plus a real SAC with authorization revoke and one with clawback) and checks 4 invariants per sequence. Sequences that need an issuer power the token lacks are skipped, which leaves 72 sequences and 288 checks per target.
+A matrix run plays the fixed sequences against a pool seeded with each token behavior (the zoo classes plus a real SAC with authorization revoke and one with clawback) and checks 4 invariants per sequence. Sequences that need an issuer power the token lacks are skipped, which leaves 72 sequences and 288 checks. Comet and the naive pool also have an exact-output swap, which adds one sequence per token: 83 sequences and 332 checks.
 
 | Target | Exit | FAIL root causes (rows) | KNOWN-DESIGN root causes (rows) | PASS |
 |---|---|---|---|---|
-| Comet `ef4cbfad`, exploited 2026-08-25 | 1 | **1** (9) | 5 (10) | 269 |
-| Comet `d2fa3a4b`, the fix | 0 | 0 | 5 (8) | 280 |
+| Comet `ef4cbfad`, exploited 2026-08-25 | 1 | **1** (9) | 5 (12) | 311 |
+| Comet `d2fa3a4b`, the fix | 0 | 0 | 5 (10) | 322 |
 | Soroswap pair `2adfed2` | 0 | 0 | 5 (15) | 273 |
 | Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 0 | 3 (5) | 283 |
 | Curve StableSwap, published test build v0.1.0, 3 coins | 0 | 0 | 3 (5) | 283 |
-| `fixtures/naive-pool`, ours, broken on purpose | 1 | **9** (19) | 0 | 269 |
+| `fixtures/naive-pool`, ours, broken on purpose | 1 | **12** (24) | 0 | 308 |
 
 The commands, in the same order:
 
@@ -30,7 +30,7 @@ What broke:
 - **Comet `d2fa3a4b`:** nothing. The same-token swap is rejected.
 - **Soroswap:** no FAIL. The known-design rows include `skim` paying a rebase to any caller, and swaps blocked until `sync`.
 - **Curve:** no FAIL, with the same result for 2 and 3 coins. The known-design rows are fee-on-transfer books on a plain pool, and a token whose transfer returns quietly. The wasm comes from the `curvefi/curve-frontend` fixtures at `5e9a846`.
-- **naive-pool:** the same-token swap breaks I1 for all 11 token behaviors. Fee-on-transfer breaks I1 and I2 in several sequences, and quiet transfers break I1, I2 and I3.
+- **naive-pool:** the same-token swap breaks I1 for all 11 token behaviors. Fee-on-transfer breaks I1 and I2 in several sequences, and quiet transfers break I1, I2 and I3. In `exact_output_swap`, a maximum of 2^128 - 1 lets a trader with a quiet token buy 50 tokens for nothing, the bug class of the December Aquarius drain.
 
 ## Fuzzing
 
@@ -62,7 +62,7 @@ Add `--verbose` to any command to print every row as well.
 
 ## How long it takes
 
-On an Apple M-series laptop, `cargo test --workspace` takes about 40 seconds after the first build. One matrix run takes 3 to 4 seconds; most of that is loading wasm into a fresh environment for each sequence.
+On an Apple M-series laptop, `cargo test --workspace` takes about two minutes after the first build. One matrix run takes 3 to 4 seconds; most of that is loading wasm into a fresh environment for each sequence.
 
 ## Testnet
 
@@ -75,3 +75,13 @@ after   books(B)=99503972697  held(B)=100003972697  held-books=500000000
 ```
 
 The pool's books miss the 50 tokens paid in, so they sit 50 tokens below its balance.
+
+`scripts/live-demo.sh oversized-max` breaks a second pool of ours, which pairs a plain token with the `transfer_returns_quietly` token. One run, on 2026-12-23:
+
+```
+before  caller holds: paid-with token=0  bought token=1984035134
+swap tx  https://stellar.expert/explorer/testnet/tx/05f4bbc44d72edb849488d9cf330bb7a41f70df25e2f873146ad155e7d539e0c
+after   caller holds: paid-with token=0  bought token=2484035134
+```
+
+The caller got 50 tokens and paid nothing.

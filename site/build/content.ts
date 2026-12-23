@@ -48,9 +48,11 @@ const POOLS = [
   { id: "naive-pool", name: "Our naive pool", note: "Written with the bugs left in" },
 ];
 const CLASSES = ["fee_on_transfer", "rebase_up", "rebase_down", "balance_liar", "freezable", "seizable", "decimals_0", "decimals_18", "transfer_returns_quietly", "sac_revoke", "sac_clawback"];
-/** The sequences every token runs. The seventh group is whichever one uses the token's issuer. */
-const SHARED = ["swap_round_trip", "same_token_swap", "zero_and_negative", "deposit_withdraw", "donation", "overdraft_swap"];
+/** The sequences that need no issuer. The last group is whichever one uses the token's issuer. */
+const SHARED = ["swap_round_trip", "same_token_swap", "zero_and_negative", "deposit_withdraw", "donation", "overdraft_swap", "exact_output_swap"];
 const VERDICTS = ["PASS", "FAIL", "KNOWN-DESIGN"];
+/** A check the pool has no function for, which the grid leaves empty. */
+const ABSENT = VERDICTS.length;
 
 const position = (list: string[], value: string) => {
   const at = list.indexOf(value);
@@ -72,13 +74,19 @@ export function reports(): Reports {
   });
   const slots = parsed[0].cells.map(({ row, at }): Reports["slots"][number] => [at[0], at[1], row.sequence]);
   const pools = parsed.map(({ pool, cells, summary }) => {
-    const aligned = cells.length === slots.length && cells.every(({ row, at }, i) => at[0] === slots[i][0] && at[1] === slots[i][1] && row.sequence === slots[i][2]);
-    if (!aligned) throw new Error(`${pool.id} does not cover the same checks as ${POOLS[0].id}`);
     const odd: Reports["pools"][number]["odd"] = {};
-    cells.forEach(({ row }, i) => {
-      const verdict = position(VERDICTS, row.result);
-      if (verdict > 0) odd[i] = [verdict, row.detail];
+    let placed = 0;
+    slots.forEach(([token, column, sequence], i) => {
+      const cell = cells[placed];
+      if (cell?.at[0] === token && cell.at[1] === column && cell.row.sequence === sequence) {
+        placed++;
+        const verdict = position(VERDICTS, cell.row.result);
+        if (verdict > 0) odd[i] = [verdict, cell.row.detail];
+      } else if (sequence === "exact_output_swap") {
+        odd[i] = [ABSENT, "This pool has no exact-output swap to call."];
+      }
     });
+    if (placed !== cells.length) throw new Error(`${pool.id} has checks that ${POOLS[0].id} does not`);
     const { row } = cells[0];
     return { ...pool, summary, odd, repro: row.repro.replace(row.sequence, "{s}").replace(row.class, "{t}") };
   });

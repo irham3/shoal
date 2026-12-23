@@ -20,12 +20,13 @@ use shoal_harness::{
     report::{self, Row, Status},
     scenario::{fixed_sequences, fuzz_sequence, run, Outcome, Placement, Sequence, Verdict},
 };
+use shoal_zoo::Class;
 
 const USAGE: &str = "\
 shoal: throw misbehaving tokens at a Soroban pool and see which invariant breaks
 
 USAGE:
-  shoal demo   run the exploited Comet build and its fix
+  shoal demo   run the exploited Comet build, its fix and our broken pool
   shoal matrix --adapter <name> [--target <pool.wasm>] [--layout <layout>] [--md <file>] [--json <file>]
   shoal run    --adapter <name> [--target <pool.wasm>] [--layout <layout>] --class <class> --sequence <name>
   shoal fuzz   --adapter <name> [--target <pool.wasm>] [--layout <layout>] [--class <class>|all] [--seed N] [--steps N] [--runs N]
@@ -233,8 +234,9 @@ fn bundled(path: &str) -> Result<PathBuf, String> {
         })
 }
 
-/// Runs the matrix on both builds in `DEMO`. Succeeds only when the exploited
-/// build fails and the fixed one does not.
+/// Runs the matrix on both builds in `DEMO`, then one oversized maximum on the
+/// built-in broken pool. Succeeds only when the exploited build and the broken
+/// pool fail and the fixed build does not.
 fn demo(args: &Args) -> Result<ExitCode, String> {
     args.only(&[])?;
     let mut as_expected = true;
@@ -252,8 +254,24 @@ fn demo(args: &Args) -> Result<ExitCode, String> {
         println!("{}", report::failures(&rows));
         as_expected &= (report::count(&rows, Status::Fail) > 0) == should_fail;
     }
+    let fixture = Target {
+        kind: AdapterKind::NaivePool,
+        layout: Layout::default(),
+        path: String::new(),
+        wasm: Vec::new(),
+    };
+    println!("Our own broken pool, with the bug class behind the 2026-12-06 Aquarius drain\n");
+    let oversized: Vec<Sequence> = fixed_sequences()
+        .into_iter()
+        .filter(|s| s.name == "exact_output_swap")
+        .collect();
+    let quiet = Subject::Zoo(Class::TransferReturnsQuietly);
+    let rows = rows_for(&fixture, &run_all(&fixture, &[quiet], &oversized));
+    println!("{}", report::failures(&rows));
+    as_expected &= report::count(&rows, Status::Fail) > 0;
+
     if as_expected {
-        println!("shoal reports the bug in the exploited build and none in the fix.");
+        println!("shoal reports the bug in the exploited build and in our broken pool, and none in the fix.");
         Ok(ExitCode::SUCCESS)
     } else {
         eprintln!("error: the result differs from the published one, see docs/results.md");
@@ -305,7 +323,7 @@ fn run_one(args: &Args) -> Result<ExitCode, String> {
         &sequence,
     ) else {
         return Err(format!(
-            "sequence {name} needs an issuer power that {class} does not have"
+            "sequence {name} needs an issuer power that {class} lacks, or a function that the pool lacks"
         ));
     };
     for line in &outcome.trace {
