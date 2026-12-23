@@ -55,6 +55,15 @@ invoke "$TOKEN_A" mint --to "$ADMIN" --amount "$SEED"
 invoke "$TOKEN_B" mint --to "$ADMIN" --amount "$SEED"
 invoke "$POOL" deposit --user "$ADMIN" --amount_a "$SEED" --amount_b "$SEED"
 
+# A second pool sells plain B for the token that ignores negative transfers.
+QUIET="$(printf '%s\n' "${ZOO_LINES[@]}" | sed -n 's/.*"transfer_returns_quietly": "\([A-Z0-9]*\)".*/\1/p')"
+EXACT_OUT_POOL="$(stellar contract deploy --wasm-hash "$POOL_HASH" --source "$SOURCE" --network "$NETWORK" -- \
+  --token_a "$QUIET" --token_b "$TOKEN_B")"
+echo "exact-output pool: $EXACT_OUT_POOL (tokens $QUIET, $TOKEN_B)"
+invoke "$QUIET" mint --to "$ADMIN" --amount "$SEED"
+invoke "$TOKEN_B" mint --to "$ADMIN" --amount "$SEED"
+invoke "$EXACT_OUT_POOL" deposit --user "$ADMIN" --amount_a "$SEED" --amount_b "$SEED"
+
 mkdir -p "$(dirname "$OUT")"
 {
   echo "{"
@@ -70,6 +79,12 @@ mkdir -p "$(dirname "$OUT")"
   echo "    \"pool\": \"$POOL\","
   echo "    \"token_a\": \"$TOKEN_A\","
   echo "    \"token_b\": \"$TOKEN_B\""
+  echo "  },"
+  echo "  \"exact_out_pool\": {"
+  echo "    \"exact_out_pool\": \"$EXACT_OUT_POOL\","
+  echo "    \"exact_out_wasm_hash\": \"$POOL_HASH\","
+  echo "    \"exact_out_token_in\": \"$QUIET\","
+  echo "    \"exact_out_token_out\": \"$TOKEN_B\""
   echo "  }"
   echo "}"
 } >"$OUT"
