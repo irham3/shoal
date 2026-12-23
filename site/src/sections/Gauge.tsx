@@ -9,7 +9,7 @@ const TX = "9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb";
 const OVERSIZED_TX = "05f4bbc44d72edb849488d9cf330bb7a41f70df25e2f873146ad155e7d539e0c";
 const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const height = (v: number) => (1 - (v - LOW) / (HIGH - LOW)) * 100;
-const OLYMPIX = "https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it";
+const COMET_INCIDENT = "https://smartcontractshacking.com/hacks/cometdex-hack-2026";
 const STEPS = [
   { figure: "10,000", text: "Pool and books agree." },
   { figure: "+50", text: "Someone swaps a token for itself. 50 arrive." },
@@ -58,7 +58,7 @@ export function Gauge() {
             Six Aquarius pools lost about $119,600 in December to another one, an oversized maximum. On our own test pool, <a href={`https://stellar.expert/explorer/testnet/tx/${OVERSIZED_TX}`}>it buys 50 tokens for nothing</a>.
           </p>
           <p className="gauge-links">
-            <a href={OLYMPIX}>The Comet exploit <ArrowUpRightIcon weight="bold" aria-hidden="true" /></a>
+            <a href={COMET_INCIDENT}>The Comet exploit <ArrowUpRightIcon weight="bold" aria-hidden="true" /></a>
             <a href={`https://stellar.expert/explorer/testnet/tx/${TX}`}>Our replay on testnet, pictured here <ArrowUpRightIcon weight="bold" aria-hidden="true" /></a>
           </p>
         </div>
