@@ -55,7 +55,7 @@ export function Gauge() {
             {STEPS.map((s, i) => <li key={s.figure} data-on={step === i}><b>{s.figure}</b><p>{s.text}</p></li>)}
           </ol>
           <p className="gauge-next">
-            Six Aquarius pools lost about $119,600 in December to another one, an oversized maximum. On our own test pool, <a href={`https://stellar.expert/explorer/testnet/tx/${OVERSIZED_TX}`}>it buys 50 tokens for nothing</a>.
+            In December, six Aquarius pools lost about $119,600 to a different bug: an oversized maximum turned into a negative amount. On our own test pool, <a href={`https://stellar.expert/explorer/testnet/tx/${OVERSIZED_TX}`}>the same trick buys 50 tokens for nothing</a>.
           </p>
           <p className="gauge-links">
             <a href={COMET_INCIDENT}>The Comet exploit <ArrowUpRightIcon weight="bold" aria-hidden="true" /></a>

@@ -1,6 +1,6 @@
 # shoal brand files
 
-The mark is three tokens in a school, the middle one swimming the other way. It also reads as a stacked "s".
+The mark is three fish in a school. The middle one swims the other way: that is the failed check, and it is red. The three also read as a stacked "s".
 
 | File | Use |
 |---|---|
@@ -8,18 +8,21 @@ The mark is three tokens in a school, the middle one swimming the other way. It 
 | `shoal-mark-light.svg` | The mark on dark backgrounds |
 | `shoal-lockup.svg`, `shoal-lockup-light.svg` | Mark and name, side by side |
 | `shoal-icon.svg` | Mark on an ink tile, for avatars and app icons |
-| `banner.svg`, `banner-dark.svg` | Wide header for documents |
 | `web/` | Favicons, touch icon and PWA icons |
-
-Colours:
 
 | Name | Hex | Use |
 |---|---|---|
-| Ink | `#0B3C49` | The mark and text on light backgrounds |
-| Paper | `#F4F1EA` | Light background |
-| Mist | `#DDEBE7` | The mark and text on dark backgrounds |
-| Deep | `#0D1F24` | Dark background |
+| Ink | `#06303B` | The mark and text on light backgrounds, and the icon tile |
+| Foam | `#F6FAF5` | The mark and text on dark backgrounds |
+| Coral | `#FF7A5E` | The middle fish and failed checks on dark backgrounds |
+| Deep coral | `#D8452B` | The middle fish on light backgrounds |
+| Amber | `#FFC94D` | Known design limits, buttons |
+| Sand | `#F0E2BF` | The shore |
 
-The name is set in IBM Plex Sans SemiBold (SIL Open Font License 1.1) and converted to outlines, so the files need no font.
+The name is set in Dela Gothic One (SIL Open Font License 1.1) and converted to outlines, so the files need no font. Body text on the site is Reddit Sans, and code is Commit Mono.
 
-Keep clear space around the mark equal to the height of one token. Use the mark in one colour only, and don't rotate, stretch or recolour single tokens.
+Keep clear space around the mark equal to the height of one fish. Only the middle fish is red. Where a single colour is needed, use one colour for all three. Don't rotate or stretch the mark.
+
+## Stellar logo
+
+`site/src/stellar-logo.png` is the Stellar network logo from the [Stellar logo pack](https://stellar.org/brand-resources), black RGB version, scaled down and otherwise unchanged. The [brand policy](https://stellar.org/brand-policy) allows it next to "Built on Stellar", with the disclaimer in the site's footer. It must stay less prominent than the shoal mark.

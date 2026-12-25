@@ -278,7 +278,7 @@ fixtures/naive-pool/   our own pool with two swap bugs, for the testnet demo
 targets/               third-party wasm with LICENSE and SOURCE.md
 scripts/               build-targets.sh, deploy-testnet.sh, live-demo.sh, mainnet-survey.py
 docs/                  results, reports, market counts, hardening guide, architecture
-assets/                logo, banner, icons and the README image
+assets/                logo, icons and the README image
 site/                  the website and its docs page, built from this README and the reports
 action.yml             the GitHub Action
 ```
@@ -291,3 +291,5 @@ More reading:
 ## License
 
 Apache-2.0. Files under `targets/` keep their own licenses (AGPL-3.0 for Comet, Apache-2.0 for Soroswap, MIT for Curve).
+
+This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation. Stellar is a trademark of the Stellar Development Foundation.
