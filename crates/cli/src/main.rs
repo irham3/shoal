@@ -92,6 +92,8 @@ fn main() -> ExitCode {
         ["zoo", "list"] => zoo::list(&args),
         ["zoo", "mint"] => zoo::mint(&args),
         ["fetch", contract] => fetch::fetch(contract, &args),
+        ["fetch"] => Err("fetch needs one contract id (C...)".into()),
+        ["zoo"] => Err("zoo needs a subcommand: list or mint".into()),
         [] | ["help"] => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;
