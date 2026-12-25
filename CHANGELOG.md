@@ -4,6 +4,16 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- `shoal fetch` and `shoal zoo` without an argument say what is missing, not "unknown command".
+- The site and the README say that shoal is independent of the Stellar Development Foundation, and the site shows the Stellar logo next to "Built on".
+- The mark's middle fish is red in every brand file, and the browser tab icon is readable on dark tabs.
+
+### Removed
+
+- The unused `banner.svg` and `banner-dark.svg`.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

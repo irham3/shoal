@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Fish } from "@/components/Fish";
 import { DOCS, REPO } from "../words";
 import { Mark } from "./Nav";
+import stellarLogo from "../stellar-logo.png";
 
 const WAYS = [
   {
@@ -58,6 +59,10 @@ export function Shore() {
         <Mark />
         <p>Apache-2.0. Run shoal on pools you own or are authorized to test, and report what you find to the pool's team in private.</p>
         <p className="foot-links"><a href={REPO}><GithubLogoIcon weight="fill" aria-hidden="true" /> irham3/shoal</a><a href={`${REPO}/releases`}>Prebuilt binaries</a><a href={DOCS}>Docs</a></p>
+        <div className="foot-stellar">
+          <p>Built on <img src={stellarLogo} alt="Stellar" width="360" height="90" loading="lazy" /></p>
+          <p>This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation. Stellar is a trademark of the Stellar Development Foundation.</p>
+        </div>
       </footer>
     </div>
   );
