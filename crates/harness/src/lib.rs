@@ -5,6 +5,7 @@
 //! soroban-sdk runs on this crate's host without its original toolchain.
 
 pub mod adapter;
+pub mod aquarius;
 pub mod asset;
 pub mod comet;
 pub mod curve;

@@ -6,8 +6,8 @@ use soroban_env_host::testutils::call_with_suppressed_panic_hook;
 use soroban_sdk::{Address, Env};
 
 use crate::{
-    asset::Asset, comet::BalancerV1, curve::CurveStableSwap, layout::equal_weights,
-    naive::NaivePool, univ2::UniV2Pair,
+    aquarius::AquariusPool, asset::Asset, comet::BalancerV1, curve::CurveStableSwap,
+    layout::equal_weights, naive::NaivePool, univ2::UniV2Pair,
 };
 
 /// How a pool knows its reserves.
@@ -93,14 +93,17 @@ pub enum AdapterKind {
     NaivePool,
     /// Curve StableSwap plain pools, deployed through Curve's factory.
     CurveStableSwap,
+    /// Aquarius constant-product pools.
+    Aquarius,
 }
 
 impl AdapterKind {
-    pub const ALL: [AdapterKind; 4] = [
+    pub const ALL: [AdapterKind; 5] = [
         AdapterKind::BalancerV1,
         AdapterKind::UniV2Pair,
         AdapterKind::NaivePool,
         AdapterKind::CurveStableSwap,
+        AdapterKind::Aquarius,
     ];
 
     pub fn name(self) -> &'static str {
@@ -109,6 +112,7 @@ impl AdapterKind {
             AdapterKind::UniV2Pair => "univ2-pair",
             AdapterKind::NaivePool => "naive-pool",
             AdapterKind::CurveStableSwap => "curve-stableswap",
+            AdapterKind::Aquarius => "aquarius",
         }
     }
 
@@ -122,7 +126,9 @@ impl AdapterKind {
         let (counts, what) = match self {
             AdapterKind::BalancerV1 => return Ok(()),
             AdapterKind::CurveStableSwap => (2..=3, "two or three tokens"),
-            AdapterKind::UniV2Pair | AdapterKind::NaivePool => (2..=2, "two tokens"),
+            AdapterKind::UniV2Pair | AdapterKind::NaivePool | AdapterKind::Aquarius => {
+                (2..=2, "two tokens")
+            }
         };
         if counts.contains(&weights.len()) && equal_weights(weights) {
             Ok(())
@@ -159,6 +165,9 @@ impl AdapterKind {
                 }
                 AdapterKind::CurveStableSwap => {
                     Box::new(CurveStableSwap::setup(env, wasm, tokens, lp, amounts)?)
+                }
+                AdapterKind::Aquarius => {
+                    Box::new(AquariusPool::setup(env, wasm, tokens, lp, amounts)?)
                 }
             })
         };
