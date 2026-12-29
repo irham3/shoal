@@ -4,11 +4,20 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- The `aquarius` adapter, for the constant-product pool Aquarius published for its May 2025 audit contest. shoal finds the pool side of the 2026-12-06 drain in that code: an oversized maximum buys 50 tokens for nothing. Aquarius fixed it the same day, and this is the version from before.
+- Known-design entries can match a prefix, such as `fuzz:*`.
+
 ### Changed
 
 - `shoal fetch` and `shoal zoo` without an argument say what is missing, not "unknown command".
 - The site and the README say that shoal is independent of the Stellar Development Foundation, and the site shows the Stellar logo next to "Built on".
 - The mark's middle fish is red in every brand file, and the browser tab icon is readable on dark tabs.
+
+### Fixed
+
+- The README no longer says that the Aquarius source is not public.
 
 ### Removed
 

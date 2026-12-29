@@ -16,7 +16,7 @@ What the numbers say:
 - **Exact-output swaps are common.** That is the call the Aquarius attacker used on 2026-12-06. shoal tests it in the `exact_output_swap` sequence.
 - **Pools meet tokens they did not write.** Each of the 394 token codes has its own `transfer`. Some of them are LP share tokens, so not every one ends up in a pool.
 
-Adapters that ship today cover the interface of 272 of those pools: 257 with the Soroswap pair interface, 9 with the Comet one and 6 with Curve's. The other 777 need a new adapter first, which is the main thing to build next.
+Adapters that ship today cover the interface of 272 of those pools: 257 with the Soroswap pair interface, 9 with the Comet one and 6 with Curve's. The other 777 need a new adapter first, which is the main thing to build next. The `aquarius` adapter is not in this count: it loads version 1.5.0, and no pool on mainnet runs a version with the same setup arguments today. About 340 of the 777 are later versions of that same constant-product pool, so a second setup path there would cover the most pools.
 
 These are interface counts. They say nothing about whether a pool is safe, and shoal was not run on any of these contracts. A contract that was upgraded appears under each code it has used, and is counted once per row.
 
