@@ -13,7 +13,7 @@ cargo fmt --all -- --check
 cargo test --workspace
 ```
 
-CI runs the same four commands, and a pull request merges only when they pass with no warnings. The whole test suite takes under a minute after the first build.
+CI runs the same four commands, and a pull request merges only when they pass with no warnings. The whole test suite takes about three minutes after the first build.
 
 ## Adding an adapter
 
