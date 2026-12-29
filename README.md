@@ -78,7 +78,7 @@ From a clone, type `cargo run -p shoal-cli --` in place of `shoal`.
 shoal matrix --adapter balancer-v1 --target path/to/your_pool.wasm --md report.md --json report.json
 ```
 
-`--target` takes any compiled pool wasm, including one built with an old soroban-sdk, so you never need the pool's original toolchain. `--adapter` names the pool's interface: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair), `curve-stableswap` (Curve), `aquarius` (the Aquarius constant-product pool, version 1.5.0) or `naive-pool` (our broken fixture). A pool with another interface needs a new adapter, which is one file; `crates/harness/src/univ2.rs` is the shortest one for a real pool.
+`--target` takes any compiled pool wasm, including one built with an old soroban-sdk, so you never need the pool's original toolchain. `--adapter` names the pool's interface: `balancer-v1` (Comet), `univ2-pair` (Soroswap pair), `curve-stableswap` (Curve), `aquarius` (the Aquarius constant-product pool, version 1.5.0), `stellar-example` (the liquidity pool in Stellar's `soroban-examples`) or `naive-pool` (our broken fixture). A pool with another interface needs a new adapter, which is one file; `crates/harness/src/univ2.rs` is the shortest one for a real pool.
 
 The exit code is 0 with no FAIL, 1 with at least one, and 2 for a usage error or a run that checked nothing.
 
@@ -171,6 +171,7 @@ Pool teams have audits, static scanners and monitoring. What they lack is a shar
 | Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 3 (5) | 283 |
 | Curve StableSwap, published test build v0.1.0, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
 | Aquarius constant-product pool v1.5.0, before the December fix | **3** (3): one bug, I1 to I3 on `exact_output_swap` | 5 (10) | 319 |
+| Stellar's example liquidity pool | **7** (7): one overflow, I4 with an 18-decimal token | 4 (15) | 307 |
 | `fixtures/naive-pool`, broken on purpose | **12** (24) | 0 | 308 |
 
 Each row comes from one command. A pool with an exact-output swap gets 332 checks, one without gets 288. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
@@ -260,8 +261,8 @@ Inputs, outputs and security notes are in [`docs/github-action.md`](docs/github-
 - **Authorization is not tested.** The harness approves every `require_auth` call, so a pool that forgets one still passes. Use a static scanner or a review for that.
 - **The fuzzing is simple.** It is a seeded random walk over a fixed set of actions with a small xorshift generator. No coverage guidance and no shrinking.
 - **Curve: no public source, tested from published wasm.** Curve has not published its Soroban source. shoal tests Curve's published test build (v0.1.0, from the `curvefi/curve-frontend` fixtures at `5e9a846`), deployed through Curve's own factory. The first mainnet pool runs a different build: its hash differs and its source is not public either. Tokens are declared as plain (asset type 0), since the test build does not deploy rebasing (type 2) pools.
-- **Three layouts.** `--layout` picks 50/50 (the default), 80/20 or three tokens at equal weight (`3x33`). Only Comet takes uneven weights, and only Comet and Curve take a third token; Soroswap pairs, the Aquarius pool and the naive pool are two-token 50/50 by design. Comet gives the same result in every layout: ef4cbfad has 9 FAIL rows in 1 root cause, d2fa3a4b has none.
-- **Adapters are needed where interfaces differ.** Five ship. A pool with another interface needs a new adapter file.
+- **Three layouts.** `--layout` picks 50/50 (the default), 80/20 or three tokens at equal weight (`3x33`). Only Comet takes uneven weights, and only Comet and Curve take a third token; Soroswap pairs, the Aquarius pool, Stellar's example pool and the naive pool are two-token 50/50 by design. Comet gives the same result in every layout: ef4cbfad has 9 FAIL rows in 1 root cause, d2fa3a4b has none.
+- **Adapters are needed where interfaces differ.** Six ship. A pool with another interface needs a new adapter file.
 - **KNOWN-DESIGN is a judgment.** Each entry cites its source, but deciding that a broken invariant is acceptable for a pool is a call for the pool's team to make.
 - **Third-party wasm only.** `targets/` holds compiled wasm with each project's license and a `SOURCE.md` naming the repository, commit and build command. No third-party source is in this repository. `scripts/build-targets.sh` rebuilds them with Rust 1.76.0.
 
@@ -291,6 +292,6 @@ More reading:
 
 ## License
 
-Apache-2.0. Files under `targets/` keep their own licenses (AGPL-3.0 for Comet, Apache-2.0 for Soroswap and Aquarius, MIT for Curve).
+Apache-2.0. Files under `targets/` keep their own licenses (AGPL-3.0 for Comet, Apache-2.0 for Soroswap, Aquarius and Stellar's example pool, MIT for Curve).
 
 This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation. Stellar is a trademark of the Stellar Development Foundation.
