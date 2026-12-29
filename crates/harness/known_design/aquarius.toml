@@ -1,0 +1,62 @@
+# Behavior of Aquarius constant-product pools that is documented or inherent,
+# not a new bug. A matching non-PASS row is reported as KNOWN-DESIGN.
+# subject and sequence take "*" for any, or a prefix such as "fuzz:*".
+# invariant is I1, I2, I3 or I4.
+# The transfer_returns_quietly entries leave out exact_output_swap on purpose:
+# that row is the bug drained on 2026-12-06, and it must stay a FAIL.
+
+[[entry]]
+subject = "fee_on_transfer"
+sequence = "*"
+invariant = "I1"
+reason = "The pool books the amount named in the transfer, not the amount it received. Aquarius documents fee-on-transfer tokens as unsupported in every pool type."
+source = "https://docs.aqua.network/amm-and-pools/system-limitations/aquarius-amm-limitations-in-support-for-fee-on-transfer-rebasing-and-deflationary-tokens"
+
+[[entry]]
+subject = "fee_on_transfer"
+sequence = "*"
+invariant = "I2"
+reason = "Follows from the I1 entry: swaps price on books that overstate what the pool holds."
+source = "https://docs.aqua.network/amm-and-pools/system-limitations/aquarius-amm-limitations-in-support-for-fee-on-transfer-rebasing-and-deflationary-tokens"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "overdraft_swap"
+invariant = "I1"
+reason = "The token breaks SEP-41: transfer must fail when the balance is less than the amount. The pool relies on that, as SEP-41 lets it."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "overdraft_swap"
+invariant = "I2"
+reason = "Follows from the I1 entry for this token."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "overdraft_swap"
+invariant = "I3"
+reason = "Follows from the I1 entry for this token: the trader is paid for tokens that never arrived."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "fuzz:*"
+invariant = "I1"
+reason = "The token breaks SEP-41: transfer must fail when the balance is less than the amount. The pool relies on that, as SEP-41 lets it."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "fuzz:*"
+invariant = "I2"
+reason = "Follows from the I1 entry for this token."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"
+
+[[entry]]
+subject = "transfer_returns_quietly"
+sequence = "fuzz:*"
+invariant = "I3"
+reason = "Follows from the I1 entry for this token: the trader is paid for tokens that never arrived."
+source = "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md"

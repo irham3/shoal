@@ -46,6 +46,7 @@ fn a_pool_that_does_not_load_exits_2() {
         "balancer-v1",
         "univ2-pair",
         "curve-stableswap",
+        "aquarius",
         "naive-pool",
     ] {
         assert_eq!(exit_code(adapter, corrupt), Some(2), "{adapter}");

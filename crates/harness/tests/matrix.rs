@@ -1,6 +1,7 @@
 //! Regression rows the README promises: Comet fails at the exploited commit
 //! and passes at the fix, in every layout, Soroswap and Curve show only
-//! known-design rows, and the deliberately broken fixture fails.
+//! known-design rows, Aquarius fails before its fix, and the deliberately
+//! broken fixture fails.
 
 use shoal_harness::{
     adapter::AdapterKind,
@@ -118,6 +119,27 @@ fn curve_test_build_has_no_fail_rows() {
     );
     assert_eq!(report::count(&rows, Status::Fail), 0);
     assert!(rows.iter().any(|r| r.status == Status::Pass));
+}
+
+/// The bug behind the 2026-12-06 drain, in Aquarius's own code: an oversized
+/// maximum turns into a negative transfer, and a token that ignores it lets
+/// the trader buy for nothing. No other row may fail.
+#[test]
+fn aquarius_before_the_fix_fails_only_on_the_oversized_maximum() {
+    let rows = matrix(
+        AdapterKind::Aquarius,
+        "targets/aquarius-pool-03a865a.wasm",
+        include_bytes!("../../../targets/aquarius-pool-03a865a.wasm"),
+    );
+    assert!(has(&rows, Status::Fail, "exact_output_swap", "I3"));
+    let unexpected: Vec<_> = rows
+        .iter()
+        .filter(|r| {
+            r.status == Status::Fail
+                && (r.sequence != "exact_output_swap" || r.subject != "transfer_returns_quietly")
+        })
+        .collect();
+    assert!(unexpected.is_empty(), "{unexpected:#?}");
 }
 
 #[test]

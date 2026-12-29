@@ -25,7 +25,10 @@ impl KnownDesign {
         invariant: &str,
         verdict: Verdict,
     ) -> bool {
-        let field = |pattern: &str, value: &str| pattern == "*" || pattern == value;
+        let field = |pattern: &str, value: &str| match pattern.strip_suffix('*') {
+            Some(prefix) => value.starts_with(prefix),
+            None => pattern == value,
+        };
         let verdict_ok = match self.result.as_str() {
             "FAIL" => verdict == Verdict::Fail,
             "NOTE" => verdict == Verdict::Note,
@@ -46,6 +49,7 @@ pub fn for_adapter(kind: AdapterKind) -> Vec<KnownDesign> {
         AdapterKind::UniV2Pair => include_str!("../known_design/univ2-pair.toml"),
         AdapterKind::NaivePool => "",
         AdapterKind::CurveStableSwap => include_str!("../known_design/curve-stableswap.toml"),
+        AdapterKind::Aquarius => include_str!("../known_design/aquarius.toml"),
     };
     parse(text).expect("shipped known-design files parse")
 }
@@ -107,6 +111,15 @@ mod tests {
         assert!(entries[0].matches("x", "y", "I4", Verdict::Note));
         assert!(!entries[0].matches("x", "y", "I4", Verdict::Fail));
         assert!(!entries[0].matches("x", "y", "I1", Verdict::Note));
+    }
+
+    #[test]
+    fn a_trailing_star_matches_a_prefix() {
+        let entries =
+            parse("[[entry]]\nsubject = \"*\"\nsequence = \"fuzz:*\"\ninvariant = \"I1\"\n")
+                .unwrap();
+        assert!(entries[0].matches("x", "fuzz:seed=1:steps=2", "I1", Verdict::Fail));
+        assert!(!entries[0].matches("x", "exact_output_swap", "I1", Verdict::Fail));
     }
 
     #[test]
