@@ -50,6 +50,9 @@ pub fn for_adapter(kind: AdapterKind) -> Vec<KnownDesign> {
         AdapterKind::NaivePool => "",
         AdapterKind::CurveStableSwap => include_str!("../known_design/curve-stableswap.toml"),
         AdapterKind::Aquarius => include_str!("../known_design/aquarius.toml"),
+        AdapterKind::StellarExample => {
+            include_str!("../known_design/stellar-example.toml")
+        }
     };
     parse(text).expect("shipped known-design files parse")
 }

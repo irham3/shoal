@@ -16,4 +16,5 @@ pub mod naive;
 pub mod report;
 pub mod rng;
 pub mod scenario;
+pub mod stellar_example;
 pub mod univ2;

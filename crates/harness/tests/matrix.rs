@@ -142,6 +142,23 @@ fn aquarius_before_the_fix_fails_only_on_the_oversized_maximum() {
     assert!(unexpected.is_empty(), "{unexpected:#?}");
 }
 
+/// The pool multiplies both reserves, scaled by 1000, in an i128. With an
+/// 18-decimal token that overflows and every swap stops. No other row may fail.
+#[test]
+fn stellar_example_fails_only_when_reserves_overflow() {
+    let rows = matrix(
+        AdapterKind::StellarExample,
+        "targets/stellar-example-pool-2c482d3e.wasm",
+        include_bytes!("../../../targets/stellar-example-pool-2c482d3e.wasm"),
+    );
+    assert!(has(&rows, Status::Fail, "swap_round_trip", "I4"));
+    let unexpected: Vec<_> = rows
+        .iter()
+        .filter(|r| r.status == Status::Fail && (r.subject != "decimals_18" || r.invariant != "I4"))
+        .collect();
+    assert!(unexpected.is_empty(), "{unexpected:#?}");
+}
+
 #[test]
 fn naive_pool_fixture_fails() {
     let rows = matrix(AdapterKind::NaivePool, "", &[]);

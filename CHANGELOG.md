@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- The `stellar-example` adapter, for the liquidity pool in Stellar's `soroban-examples`. shoal finds that its swaps stop when the K check overflows an `i128`, which one 18-decimal token is enough to cause.
+
 ## [0.5.0] - 2026-12-29
 
 ### Added

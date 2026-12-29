@@ -40,8 +40,8 @@ USAGE:
 
 Adapters: balancer-v1 (Comet), univ2-pair (Soroswap pair), curve-stableswap (Curve
 StableSwap, deployed through Curve's factory), aquarius (Aquarius constant-product pool,
-version 1.5.0), naive-pool (our broken fixture; --target is optional and defaults to the
-built-in copy).
+version 1.5.0), stellar-example (the liquidity pool in Stellar's soroban-examples),
+naive-pool (our broken fixture; --target is optional and defaults to the built-in copy).
 
 Layouts: 50/50 (default), 80/20 and 3x33 (three tokens, equal weights). Only
 balancer-v1 takes weights; balancer-v1 and curve-stableswap take a third token. The
