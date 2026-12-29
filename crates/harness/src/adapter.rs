@@ -7,7 +7,7 @@ use soroban_sdk::{Address, Env};
 
 use crate::{
     aquarius::AquariusPool, asset::Asset, comet::BalancerV1, curve::CurveStableSwap,
-    layout::equal_weights, naive::NaivePool, univ2::UniV2Pair,
+    layout::equal_weights, naive::NaivePool, stellar_example::ExamplePool, univ2::UniV2Pair,
 };
 
 /// How a pool knows its reserves.
@@ -95,15 +95,18 @@ pub enum AdapterKind {
     CurveStableSwap,
     /// Aquarius constant-product pools.
     Aquarius,
+    /// The liquidity pool from Stellar's `soroban-examples`.
+    StellarExample,
 }
 
 impl AdapterKind {
-    pub const ALL: [AdapterKind; 5] = [
+    pub const ALL: [AdapterKind; 6] = [
         AdapterKind::BalancerV1,
         AdapterKind::UniV2Pair,
         AdapterKind::NaivePool,
         AdapterKind::CurveStableSwap,
         AdapterKind::Aquarius,
+        AdapterKind::StellarExample,
     ];
 
     pub fn name(self) -> &'static str {
@@ -113,6 +116,7 @@ impl AdapterKind {
             AdapterKind::NaivePool => "naive-pool",
             AdapterKind::CurveStableSwap => "curve-stableswap",
             AdapterKind::Aquarius => "aquarius",
+            AdapterKind::StellarExample => "stellar-example",
         }
     }
 
@@ -126,9 +130,10 @@ impl AdapterKind {
         let (counts, what) = match self {
             AdapterKind::BalancerV1 => return Ok(()),
             AdapterKind::CurveStableSwap => (2..=3, "two or three tokens"),
-            AdapterKind::UniV2Pair | AdapterKind::NaivePool | AdapterKind::Aquarius => {
-                (2..=2, "two tokens")
-            }
+            AdapterKind::UniV2Pair
+            | AdapterKind::NaivePool
+            | AdapterKind::Aquarius
+            | AdapterKind::StellarExample => (2..=2, "two tokens"),
         };
         if counts.contains(&weights.len()) && equal_weights(weights) {
             Ok(())
@@ -168,6 +173,9 @@ impl AdapterKind {
                 }
                 AdapterKind::Aquarius => {
                     Box::new(AquariusPool::setup(env, wasm, tokens, lp, amounts)?)
+                }
+                AdapterKind::StellarExample => {
+                    Box::new(ExamplePool::setup(env, wasm, tokens, lp, amounts)?)
                 }
             })
         };

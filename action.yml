@@ -7,7 +7,7 @@ branding:
 
 inputs:
   adapter:
-    description: Pool interface. One of balancer-v1, univ2-pair, curve-stableswap, aquarius, naive-pool.
+    description: Pool interface. One of balancer-v1, univ2-pair, curve-stableswap, aquarius, stellar-example, naive-pool.
     required: true
   target:
     description: Path to the compiled pool wasm, relative to the workspace. Not needed for naive-pool.
