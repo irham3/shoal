@@ -8,6 +8,8 @@ Throw misbehaving tokens at your Soroban pool and see which invariant breaks, be
 
 **[Website](https://shoal-soroban.vercel.app/)** | **[Docs](https://shoal-soroban.vercel.app/docs)** | **[Swap that breaks a pool on testnet](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb)** | **[Results](docs/results.md)**
 
+**What it has found.** The bug behind the Comet loss of 717,518 USDC, in the pool code from before the exploit. The bug behind the Aquarius drain of December, in Aquarius's own code from before the fix. And an overflow that stops every swap in the liquidity pool from Stellar's `soroban-examples`. [Each result has its command](docs/results.md).
+
 **What it does.** shoal loads your compiled pool, pairs it with 11 kinds of misbehaving SEP-41 token, and checks four invariants after every action. Each bug comes back once, with a command that replays it.
 
 **Who it is for.** Teams that run an AMM pool on Stellar and want this check on every pull request. Mainnet has [1,049 pool contracts and 5,019 custom token contracts](docs/market.md), counted from public data on 2026-12-23. Auditors can use it as a repeatable first pass on a pool's token handling.
@@ -20,9 +22,9 @@ Throw misbehaving tokens at your Soroban pool and see which invariant breaks, be
 
 | Question | Check it yourself |
 |---|---|
-| Does it run? | `shoal demo` ([install](#how-to-run)) takes seconds, offline. It finds the August Comet bug in the exploited wasm, passes the fixed wasm, and finds an oversized maximum like the December one in our own broken pool. |
+| Does it run? | `shoal demo` ([install](#how-to-run)) takes seconds, offline. It finds the August Comet bug in the exploited wasm and passes the fixed wasm. Then it finds the December bug in Aquarius's own pool code from before the fix. To see a run without installing anything, open the latest [`action` workflow run](https://github.com/irham3/shoal/actions/workflows/action.yml): its summary is a shoal report. |
 | Is it on Stellar? | Two testnet transactions break pools we deployed: [a same-token swap](https://stellar.expert/explorer/testnet/tx/9847b9df78bcca4881975624e0dcab28fd1dfbc7833ff512a136496354972ffb) and [50 tokens bought for nothing](https://stellar.expert/explorer/testnet/tx/05f4bbc44d72edb849488d9cf330bb7a41f70df25e2f873146ad155e7d539e0c). |
-| What is new? | A shared set of misbehaving SEP-41 tokens for Soroban, and a harness that runs them against the compiled pool. [How it differs](docs/comparison.md) from Scout, Sunbeam and `cargo fuzz`. |
+| What is new? | A shared set of misbehaving SEP-41 tokens for Soroban, and a harness that runs them against the compiled pool. It finds the bugs behind both 2026 exploits in the pools' own code, and [an overflow in Stellar's example pool](docs/results.md) that stops every swap. [How it differs](docs/comparison.md) from Scout, Sunbeam and `cargo fuzz`. |
 | Who would use it? | [Counts from mainnet](docs/market.md), with the script, and the moments a pool team would run it. |
 | What is mocked or missing? | [Real and simulated](#what-is-real-and-what-is-simulated), and [Limits](#limits). |
 
@@ -44,7 +46,7 @@ git clone https://github.com/irham3/shoal && cd shoal
 cargo run -p shoal-cli -- demo
 ```
 
-The demo takes seconds and runs offline. It tests the Comet pool code that was exploited in August 2026, then the fixed code, then the December bug class on our own broken pool. Paths and the last block are shortened here:
+The demo takes seconds and runs offline. It tests the Comet pool code that was exploited in August 2026, then the fixed code, then the Aquarius pool code from before the December fix. Paths and the last block are shortened here:
 
 ```
 Comet ef4cbfad, the build exploited on 2026-08-25
@@ -59,15 +61,15 @@ Comet d2fa3a4b, the fix
 
 332 checks: 322 PASS, 0 FAIL, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
 
-Our own broken pool, with the bug class behind the 2026-12-06 Aquarius drain
+Aquarius pool v1.5.0, from before the fix of 2026-12-06
 
 FAIL         exact_output_swap I3 (end of sequence), 1 token class
              classes: transfer_returns_quietly
-             trader ended up 496921795 base units of token 0 ahead (balance change [-9123455, 506045250])
-             repro: shoal run --sequence exact_output_swap --adapter naive-pool --class transfer_returns_quietly
+             trader ended up 496906701 base units of token 0 ahead (balance change [-9131231, 506037932])
+             repro: shoal run --sequence exact_output_swap --target .../targets/aquarius-pool-03a865a.wasm --adapter aquarius --class transfer_returns_quietly
 4 checks: 1 PASS, 3 FAIL rows in 3 root causes, 0 KNOWN-DESIGN, 0 NOTE
 
-shoal reports the bug in the exploited build and in our broken pool, and none in the fix.
+shoal reports both bugs in the code from before each fix, and none in the Comet fix.
 ```
 
 ### Test your own pool
@@ -198,7 +200,7 @@ For each token, the harness sets up a fresh pool that pairs it with a plain SAC 
 
 | Real | Simulated |
 |---|---|
-| The pool code: the compiled Comet and Soroswap wasm from their public repositories, and Curve's published test build, at pinned commits | The network: everything runs on the soroban-sdk test host, not a validator |
+| The pool code: the compiled Comet, Soroswap and Stellar example wasm from their public repositories, and the builds Curve and Aquarius published, at pinned commits | The network: everything runs on the soroban-sdk test host, not a validator |
 | Two Stellar Asset Contracts, with authorization revoke and clawback | The zoo tokens: our own SEP-41 contract, which misbehaves on purpose |
 | The testnet demo: two of our naive pools, each really broken by one transaction on testnet | Prices: I3 values a trader's holdings at the pool's own spot price before the sequence |
 
