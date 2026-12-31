@@ -4,7 +4,7 @@ use crate::{
     adapter::AdapterKind,
     known_design::KnownDesign,
     layout::Layout,
-    scenario::{Outcome, Verdict, END_OF_SEQUENCE},
+    scenario::{Outcome, Verdict, END_OF_SEQUENCE, LIVENESS_PROBE},
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -51,6 +51,15 @@ impl Row {
         self.invariant == other.invariant
             && self.cause == other.cause
             && family(&self.sequence) == family(&other.sequence)
+    }
+
+    /// The probe failed the same way with the same token, whichever sequence
+    /// ran before it.
+    fn same_block(&self, other: &Row) -> bool {
+        self.cause == LIVENESS_PROBE
+            && other.cause == LIVENESS_PROBE
+            && self.subject == other.subject
+            && self.detail == other.detail
     }
 
     /// `later` is another symptom of what broke this row's run: the same
@@ -151,10 +160,11 @@ pub fn count(rows: &[Row], status: Status) -> usize {
 
 /// Non-PASS rows that share one root cause. FAIL and NOTE rows share one
 /// when they have the same sequence (all fuzz runs count as one), invariant
-/// and triggering action, or when one action breaks several invariants in the
-/// same run; KNOWN-DESIGN rows when they match the same documented reason for
-/// the same invariant. A bug that shows up with every token class, or that
-/// breaks I1, I2 and I3 at once, is one group.
+/// and triggering action, when one action breaks several invariants in the
+/// same run, or when the pool stops working in the same way with the same
+/// token after different sequences; KNOWN-DESIGN rows when they match the same
+/// documented reason for the same invariant. A bug that shows up with every
+/// token class, or that breaks I1, I2 and I3 at once, is one group.
 #[derive(Clone, Debug)]
 pub struct Group<'a> {
     /// Distinct sequences (`fuzz` for all fuzz runs), in first-seen order.
@@ -227,7 +237,7 @@ impl Group<'_> {
             _ => self
                 .rows
                 .iter()
-                .any(|r| r.same_finding(row) || r.explains(row)),
+                .any(|r| r.same_finding(row) || r.same_block(row) || r.explains(row)),
         }
     }
 }
@@ -612,6 +622,24 @@ mod tests {
         assert_eq!(merged[0].invariants, ["I1", "I2", "I3"]);
         assert_eq!(merged[0].repros(), ["repro rebase_up"]);
         assert!(json(&rows).contains("\"fail_root_causes\": 1"));
+    }
+
+    #[test]
+    fn a_pool_blocked_the_same_way_after_any_sequence_is_one_group() {
+        let blocked = |subject, sequence, detail: &str| Row {
+            cause: LIVENESS_PROBE,
+            detail: detail.into(),
+            ..row(subject, sequence, "I4")
+        };
+        let rows = [
+            blocked("decimals_18", "donation", "swap fails"),
+            blocked("decimals_18", "deposit_withdraw", "swap fails"),
+            blocked("decimals_18", "overdraft_swap", "withdraw fails"),
+            blocked("seizable", "swap_round_trip", "swap fails"),
+        ];
+        let groups = groups(&rows);
+        assert_eq!(groups.len(), 3);
+        assert_eq!(groups[0].sequences, ["donation", "deposit_withdraw"]);
     }
 
     #[test]

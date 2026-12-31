@@ -7,6 +7,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Changed
 
 - One action that breaks several invariants is one root cause. The Aquarius bug now reads as 1 root cause with 3 rows, not 3 root causes. The rows and exit codes are the same.
+- A pool that stops working in the same way with the same token after different sequences is one root cause. The overflow in Stellar's example pool now reads as 1 root cause with 7 rows, not 7 root causes.
 - In the JSON report, each entry in `groups` has an `invariants` list in place of `invariant`. `rows` did not change.
 
 ## [0.6.0] - 2026-12-31

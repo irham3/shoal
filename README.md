@@ -174,7 +174,7 @@ Pool teams have audits, static scanners and monitoring. What they lack is a shar
 | Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 3 (5) | 283 |
 | Curve StableSwap, published test build v0.1.0, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
 | Aquarius constant-product pool v1.5.0, before the December fix | **1** (3): I1, I2 and I3 on `exact_output_swap` | 5 (10) | 319 |
-| Stellar's example liquidity pool | **7** (7): one overflow, I4 with an 18-decimal token | 4 (15) | 307 |
+| Stellar's example liquidity pool | **1** (7): an overflow, I4 with an 18-decimal token | 4 (15) | 307 |
 | `fixtures/naive-pool`, broken on purpose | **6** (24) | 0 | 308 |
 
 Each row comes from one command. A pool with an exact-output swap gets 332 checks, one without gets 288. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.

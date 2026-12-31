@@ -346,6 +346,10 @@ pub enum Verdict {
 /// it names no action.
 pub const END_OF_SEQUENCE: &str = "end of sequence";
 
+/// The cause of a pool that no longer works. The same probe runs after every
+/// sequence, so it names no action either.
+pub const LIVENESS_PROBE: &str = "liveness probe";
+
 #[derive(Clone, Debug)]
 pub struct Check {
     pub invariant: Invariant,
@@ -777,13 +781,13 @@ pub fn run(
             Ok(()) => rec.record(
                 Invariant::Liveness,
                 Verdict::Note,
-                "liveness probe",
+                LIVENESS_PROBE,
                 format!("pool blocked until resync ({})", short(&first)),
             ),
             Err(after) => rec.record(
                 Invariant::Liveness,
                 Verdict::Fail,
-                "liveness probe",
+                LIVENESS_PROBE,
                 format!("pool still blocked after resync ({})", short(&after)),
             ),
         }
