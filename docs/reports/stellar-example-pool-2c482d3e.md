@@ -4,7 +4,7 @@
 
 ## Root causes
 
-| result | sequences | invariant | causes | classes | rows | detail | repro |
+| result | sequences | invariants | causes | classes | rows | detail | repro |
 |---|---|---|---|---|---|---|---|
 | FAIL | swap_round_trip | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence swap_round_trip --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
 | FAIL | same_token_swap | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence same_token_swap --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |

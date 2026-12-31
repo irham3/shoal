@@ -4,7 +4,7 @@
 
 ## Root causes
 
-| result | sequences | invariant | causes | classes | rows | detail | repro |
+| result | sequences | invariants | causes | classes | rows | detail | repro |
 |---|---|---|---|---|---|---|---|
 | KNOWN-DESIGN | rebase_up | I3 | end of sequence | rebase_up | 1 | skim() pays any balance above the reserves to whoever calls it, so tokens that accrue to the pair go to the first caller, not to LPs. ([source](https://app.uniswap.org/whitepaper.pdf)) |  |
 | KNOWN-DESIGN | balance_drop | I4 | liveness probe | rebase_down, seizable, sac_clawback | 3 | When a balance drops below the reserves, swaps fail until someone calls sync(). Documented Uniswap V2 behavior. ([source](https://app.uniswap.org/whitepaper.pdf)) |  |

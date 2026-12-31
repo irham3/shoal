@@ -4,7 +4,7 @@
 
 ## Root causes
 
-| result | sequences | invariant | causes | classes | rows | detail | repro |
+| result | sequences | invariants | causes | classes | rows | detail | repro |
 |---|---|---|---|---|---|---|---|
 | KNOWN-DESIGN | swap_round_trip, deposit_withdraw, donation | I1 | swap, deposit | fee_on_transfer | 3 | A plain (asset type 0) pool books the amount named in the transfer, not the amount it received. StableSwap-NG takes fee-on-transfer tokens only as asset type 2 (rebasing), and Curve's published Soroban test build does not deploy type 2 pools. ([source](https://docs.curve.finance/developer/amm/stableswap-ng/overview)) |  |
 | KNOWN-DESIGN | overdraft_swap | I1 | swap | transfer_returns_quietly | 1 | The token breaks SEP-41: transfer must fail when the balance is less than the amount. The pool relies on that, as SEP-41 lets it. ([source](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md)) |  |

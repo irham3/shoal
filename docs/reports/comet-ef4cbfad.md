@@ -4,7 +4,7 @@
 
 ## Root causes
 
-| result | sequences | invariant | causes | classes | rows | detail | repro |
+| result | sequences | invariants | causes | classes | rows | detail | repro |
 |---|---|---|---|---|---|---|---|
 | FAIL | same_token_swap | I1 | same-token swap | rebase_up, rebase_down, balance_liar, freezable, seizable, decimals_0, decimals_18, sac_revoke, sac_clawback | 9 | step 1: swap 100 Subject->Subject: held minus recorded went from [0, 0] to [1000000000, 0] | `cargo run -p shoal-cli -- run --sequence same_token_swap --target targets/comet-ef4cbfad.wasm --adapter balancer-v1 --class rebase_up` |
 | KNOWN-DESIGN | swap_round_trip, same_token_swap, deposit_withdraw, donation, exact_output_swap | I1 | swap, same-token swap, deposit, exact-output swap | fee_on_transfer | 5 | The pool books the amount named in transfer_from, not the amount it received. Balancer v1 pools were drained this way through the deflationary STA token in June 2020, and Balancer v1 does not support fee-on-transfer tokens. ([source](https://slowmist.medium.com/detailed-analysis-of-balancer-hack-de8bd86020de)) |  |

@@ -1,6 +1,6 @@
 # Results
 
-Every row below comes from one command run in a fresh clone. Reports group the rows that are not PASS by root cause: one bug that shows up with many token classes is one FAIL root cause covering many rows. The full reports, with a replay command for every root cause and every row, are in [`docs/reports/`](reports/).
+Every row below comes from one command run in a fresh clone. Reports group the rows that are not PASS by root cause: one bug that shows up with many token classes, or that breaks several invariants in one action, is one FAIL root cause covering many rows. The full reports, with a replay command for every root cause and every row, are in [`docs/reports/`](reports/).
 
 A matrix run plays the fixed sequences against a pool seeded with each token behavior (the zoo classes plus a real SAC with authorization revoke and one with clawback) and checks 4 invariants per sequence. Sequences that need an issuer power the token lacks are skipped, which leaves 72 sequences and 288 checks. Comet, Aquarius, Stellar's example pool and the naive pool also have an exact-output swap, which adds one sequence per token: 83 sequences and 332 checks.
 
@@ -11,9 +11,9 @@ A matrix run plays the fixed sequences against a pool seeded with each token beh
 | Soroswap pair `2adfed2` | 0 | 0 | 5 (15) | 273 |
 | Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 0 | 3 (5) | 283 |
 | Curve StableSwap, published test build v0.1.0, 3 coins | 0 | 0 | 3 (5) | 283 |
-| Aquarius constant-product pool v1.5.0, before the December fix | 1 | **3** (3) | 5 (10) | 319 |
+| Aquarius constant-product pool v1.5.0, before the December fix | 1 | **1** (3) | 5 (10) | 319 |
 | Stellar's example liquidity pool, `2c482d3e` | 1 | **7** (7) | 4 (15) | 307 |
-| `fixtures/naive-pool`, ours, broken on purpose | 1 | **12** (24) | 0 | 308 |
+| `fixtures/naive-pool`, ours, broken on purpose | 1 | **6** (24) | 0 | 308 |
 
 The commands, in the same order:
 
@@ -34,7 +34,7 @@ What broke:
 - **Comet `d2fa3a4b`:** nothing. The same-token swap is rejected.
 - **Soroswap:** no FAIL. The known-design rows include `skim` paying a rebase to any caller, and swaps blocked until `sync`.
 - **Curve:** no FAIL, with the same result for 2 and 3 coins. The known-design rows are fee-on-transfer books on a plain pool, and a token whose transfer returns quietly. The wasm comes from the `curvefi/curve-frontend` fixtures at `5e9a846`.
-- **Aquarius v1.5.0:** `exact_output_swap` with the `transfer_returns_quietly` token. A maximum of 2^128 - 1 becomes a negative transfer, the token ignores it, and the trader gets 50 tokens for nothing. This is the pool side of the 2026-12-06 drain, in Aquarius's own code. It breaks I1, I2 and I3 at once, so one bug shows as three rows. Aquarius fixed it that day; this wasm is from before, and [its origin](../targets/aquarius/SOURCE.md) is public.
+- **Aquarius v1.5.0:** `exact_output_swap` with the `transfer_returns_quietly` token. A maximum of 2^128 - 1 becomes a negative transfer, the token ignores it, and the trader gets 50 tokens for nothing. This is the pool side of the 2026-12-06 drain, in Aquarius's own code. It breaks I1, I2 and I3 at once, so one root cause covers three rows. Aquarius fixed it that day; this wasm is from before, and [its origin](../targets/aquarius/SOURCE.md) is public.
 - **Stellar's example pool:** swaps stop when the reserves get large. The K check multiplies both reserves, each scaled by 1000, in an `i128`, so it overflows once 1,000,000 times the product of the reserves passes the `i128` limit. With two 7-decimal tokens that is about 1.3 billion of each. With one 18-decimal token, the 10,000 of each token that shoal seeds is enough. In that second pool the share arithmetic overflows too: a new deposit fails, and so does withdrawing everything at once. Two smaller withdrawals emptied it, so no funds are lost. The oversized maximum does nothing here: the pool only compares it with the price. The code is [an example](../targets/stellar-example/SOURCE.md), and the overflow matters to anyone who starts a pool from it.
 - **naive-pool:** the same-token swap breaks I1 for all 11 token behaviors. Fee-on-transfer breaks I1 and I2 in several sequences, and quiet transfers break I1, I2 and I3. In `exact_output_swap`, a maximum of 2^128 - 1 lets a trader with a quiet token buy 50 tokens for nothing, the bug class of the December Aquarius drain.
 

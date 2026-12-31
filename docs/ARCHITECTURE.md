@@ -20,7 +20,7 @@ shoal has three crates and one fixture:
    - I3 trader value at the starting price, at the end of the sequence.
    - I4 liveness: a fresh account can still swap, deposit and withdraw, if need be after a resync.
 5. **Classify.** A broken invariant that matches an entry in `crates/harness/known_design/<adapter>.toml` is KNOWN-DESIGN (each entry cites a source). Otherwise it is FAIL, or NOTE for a pool that works again only after a resync.
-6. **Report.** Rows are grouped by root cause and printed as text, or written as Markdown and JSON. Every group carries one command that replays it.
+6. **Report.** Rows are grouped by root cause and printed as text, or written as Markdown and JSON. When one action breaks several invariants, or lets the trader end the run ahead, those rows are one group. Every FAIL group carries the commands that replay it.
 
 ## One check, step by step
 

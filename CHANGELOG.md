@@ -4,6 +4,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- One action that breaks several invariants is one root cause. The Aquarius bug now reads as 1 root cause with 3 rows, not 3 root causes. The rows and exit codes are the same.
+- In the JSON report, each entry in `groups` has an `invariants` list in place of `invariant`. `rows` did not change.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added
