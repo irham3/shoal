@@ -4,7 +4,7 @@ use crate::{
     adapter::AdapterKind,
     known_design::KnownDesign,
     layout::Layout,
-    scenario::{Outcome, Verdict},
+    scenario::{Outcome, Verdict, END_OF_SEQUENCE, LIVENESS_PROBE},
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,6 +42,33 @@ pub struct Row {
     pub reason: String,
     pub source: String,
     pub repro: String,
+}
+
+impl Row {
+    /// The same invariant broken by the same action in the same sequence,
+    /// with any token class.
+    fn same_finding(&self, other: &Row) -> bool {
+        self.invariant == other.invariant
+            && self.cause == other.cause
+            && family(&self.sequence) == family(&other.sequence)
+    }
+
+    /// The probe failed the same way with the same token, whichever sequence
+    /// ran before it.
+    fn same_block(&self, other: &Row) -> bool {
+        self.cause == LIVENESS_PROBE
+            && other.cause == LIVENESS_PROBE
+            && self.subject == other.subject
+            && self.detail == other.detail
+    }
+
+    /// `later` is another symptom of what broke this row's run: the same
+    /// action broke a second invariant, or the trader ended the run ahead.
+    fn explains(&self, later: &Row) -> bool {
+        self.subject == later.subject
+            && self.sequence == later.sequence
+            && (self.cause == later.cause || later.cause == END_OF_SEQUENCE)
+    }
 }
 
 /// How this process was started, for commands a reader can paste. Cargo sets
@@ -133,16 +160,19 @@ pub fn count(rows: &[Row], status: Status) -> usize {
 
 /// Non-PASS rows that share one root cause. FAIL and NOTE rows share one
 /// when they have the same sequence (all fuzz runs count as one), invariant
-/// and triggering action; KNOWN-DESIGN rows when they match the same
+/// and triggering action, when one action breaks several invariants in the
+/// same run, or when the pool stops working in the same way with the same
+/// token after different sequences; KNOWN-DESIGN rows when they match the same
 /// documented reason for the same invariant. A bug that shows up with every
-/// token class is one group, not one row per class.
+/// token class, or that breaks I1, I2 and I3 at once, is one group.
 #[derive(Clone, Debug)]
 pub struct Group<'a> {
     /// Distinct sequences (`fuzz` for all fuzz runs), in first-seen order.
     pub sequences: Vec<String>,
-    pub invariant: &'static str,
+    /// Distinct broken invariants. One for KNOWN-DESIGN groups.
+    pub invariants: Vec<&'static str>,
     pub status: Status,
-    /// Distinct triggering actions. One for FAIL and NOTE groups.
+    /// Distinct triggering actions, the first one first.
     pub causes: Vec<&'static str>,
     /// Distinct token classes, in the order they first appear.
     pub classes: Vec<&'static str>,
@@ -156,6 +186,22 @@ impl Group<'_> {
         self.rows[0]
     }
 
+    /// The first row of each broken invariant.
+    fn findings(&self) -> impl Iterator<Item = &Row> {
+        self.invariants
+            .iter()
+            .filter_map(|code| self.rows.iter().copied().find(|r| r.invariant == *code))
+    }
+
+    /// The commands that replay every finding, without repeats.
+    fn repros(&self) -> Vec<&str> {
+        let mut repros = Vec::new();
+        for row in self.findings() {
+            push_new(&mut repros, row.repro.as_str());
+        }
+        repros
+    }
+
     fn title(&self) -> String {
         let classes = self.classes.len();
         let classes = format!(
@@ -166,27 +212,39 @@ impl Group<'_> {
             format!(
                 "{} {}, {classes}, {}",
                 self.classes.join(", "),
-                self.invariant,
+                self.invariants.join(", "),
                 plural(self.sequences.len(), "sequence")
             )
         } else {
             format!(
                 "{} {} ({}), {classes}",
                 self.sequences.join(", "),
-                self.invariant,
+                self.invariants.join(", "),
                 self.causes[0]
             )
         }
     }
 
     fn same_cause(&self, row: &Row) -> bool {
-        if self.status != row.status || self.invariant != row.invariant {
+        if self.status != row.status {
             return false;
         }
         match row.status {
-            Status::KnownDesign => self.representative().reason == row.reason,
-            _ => self.sequences[0] == family(&row.sequence) && self.causes[0] == row.cause,
+            Status::KnownDesign => {
+                let first = self.representative();
+                first.invariant == row.invariant && first.reason == row.reason
+            }
+            _ => self
+                .rows
+                .iter()
+                .any(|r| r.same_finding(row) || r.same_block(row) || r.explains(row)),
         }
+    }
+}
+
+fn push_new<T: PartialEq>(items: &mut Vec<T>, item: T) {
+    if !items.contains(&item) {
+        items.push(item);
     }
 }
 
@@ -206,20 +264,15 @@ pub fn groups(rows: &[Row]) -> Vec<Group<'_>> {
         let fam = family(&row.sequence);
         match groups.iter_mut().find(|g| g.same_cause(row)) {
             Some(group) => {
-                if !group.classes.contains(&row.subject) {
-                    group.classes.push(row.subject);
-                }
-                if !group.causes.contains(&row.cause) {
-                    group.causes.push(row.cause);
-                }
-                if !group.sequences.iter().any(|s| s == fam) {
-                    group.sequences.push(fam.to_string());
-                }
+                push_new(&mut group.classes, row.subject);
+                push_new(&mut group.causes, row.cause);
+                push_new(&mut group.invariants, row.invariant);
+                push_new(&mut group.sequences, fam.to_string());
                 group.rows.push(row);
             }
             None => groups.push(Group {
                 sequences: vec![fam.to_string()],
-                invariant: row.invariant,
+                invariants: vec![row.invariant],
                 status: row.status,
                 causes: vec![row.cause],
                 classes: vec![row.subject],
@@ -280,7 +333,6 @@ fn explain(row: &Row) -> &str {
 }
 
 fn group_text(group: &Group) -> String {
-    let first = group.representative();
     let mut out = format!("{:<12} {}\n", group.status.label(), group.title());
     if group.status == Status::KnownDesign {
         out.push_str(&format!(
@@ -291,9 +343,18 @@ fn group_text(group: &Group) -> String {
     } else {
         out.push_str(&format!("{:13}classes: {}\n", "", group.classes.join(", ")));
     }
-    out.push_str(&format!("{:13}{}\n", "", explain(first)));
+    for finding in group.findings() {
+        let code = if group.invariants.len() > 1 {
+            format!("{}: ", finding.invariant)
+        } else {
+            String::new()
+        };
+        out.push_str(&format!("{:13}{code}{}\n", "", explain(finding)));
+    }
     if group.status == Status::Fail {
-        out.push_str(&format!("{:13}repro: {}\n", "", first.repro));
+        for repro in group.repros() {
+            out.push_str(&format!("{:13}repro: {repro}\n", ""));
+        }
     }
     out
 }
@@ -362,24 +423,25 @@ pub fn markdown(rows: &[Row]) -> String {
         ));
     }
     out.push_str(&summary(rows));
-    out.push_str("\n\n## Root causes\n\n| result | sequences | invariant | causes | classes | rows | detail | repro |\n|---|---|---|---|---|---|---|---|\n");
+    out.push_str("\n\n## Root causes\n\n| result | sequences | invariants | causes | classes | rows | detail | repro |\n|---|---|---|---|---|---|---|---|\n");
     for group in groups(rows) {
-        let first = group.representative();
-        let repro = if group.status == Status::Fail {
-            format!("`{}`", md_cell(&first.repro))
+        let details: Vec<String> = group.findings().map(md_detail).collect();
+        let repros: Vec<String> = if group.status == Status::Fail {
+            let repros = group.repros();
+            repros.iter().map(|r| format!("`{}`", md_cell(r))).collect()
         } else {
-            String::new()
+            Vec::new()
         };
         out.push_str(&format!(
             "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
             group.status.label(),
             md_cell(&group.sequences.join(", ")),
-            group.invariant,
+            group.invariants.join(", "),
             group.causes.join(", "),
             group.classes.join(", "),
             group.rows.len(),
-            md_detail(first),
-            repro,
+            details.join("<br>"),
+            repros.join("<br>"),
         ));
     }
     out.push_str("\n<details>\n<summary>Every non-PASS row</summary>\n\n| class | sequence | invariant | result | detail | repro |\n|---|---|---|---|---|---|\n");
@@ -448,7 +510,7 @@ pub fn json(rows: &[Row]) -> String {
             let fields = [
                 ("result", json_str(g.status.label())),
                 ("sequences", json_array(&g.sequences)),
-                ("invariant", json_str(g.invariant)),
+                ("invariants", json_array(&g.invariants)),
                 ("causes", json_array(&g.causes)),
                 ("classes", json_array(&g.classes)),
                 ("rows", g.rows.len().to_string()),
@@ -531,19 +593,71 @@ mod tests {
         let rows = [
             row("fee_on_transfer", "same_token_swap", "I1"),
             row("rebase_up", "same_token_swap", "I1"),
-            row("rebase_up", "same_token_swap", "I2"),
             row("seizable", "fuzz:seed=1:steps=40", "I1"),
             row("seizable", "fuzz:seed=2:steps=40", "I1"),
         ];
         let groups = groups(&rows);
-        assert_eq!(groups.len(), 3);
+        assert_eq!(groups.len(), 2);
         assert_eq!(groups[0].classes, ["fee_on_transfer", "rebase_up"]);
         assert_eq!(groups[0].representative().repro, "repro fee_on_transfer");
-        assert_eq!(groups[1].invariant, "I2");
         assert_eq!(
-            (groups[2].sequences[0].as_str(), groups[2].rows.len()),
+            (groups[1].sequences[0].as_str(), groups[1].rows.len()),
             ("fuzz", 2)
         );
+    }
+
+    #[test]
+    fn one_action_breaking_several_invariants_is_one_group() {
+        let profit = |subject| Row {
+            cause: END_OF_SEQUENCE,
+            ..row(subject, "exact_output_swap", "I3")
+        };
+        let rows = [
+            row("rebase_up", "exact_output_swap", "I1"),
+            row("rebase_up", "exact_output_swap", "I2"),
+            profit("rebase_up"),
+        ];
+        let merged = groups(&rows);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].invariants, ["I1", "I2", "I3"]);
+        assert_eq!(merged[0].repros(), ["repro rebase_up"]);
+        assert!(json(&rows).contains("\"fail_root_causes\": 1"));
+    }
+
+    #[test]
+    fn a_pool_blocked_the_same_way_after_any_sequence_is_one_group() {
+        let blocked = |subject, sequence, detail: &str| Row {
+            cause: LIVENESS_PROBE,
+            detail: detail.into(),
+            ..row(subject, sequence, "I4")
+        };
+        let rows = [
+            blocked("decimals_18", "donation", "swap fails"),
+            blocked("decimals_18", "deposit_withdraw", "swap fails"),
+            blocked("decimals_18", "overdraft_swap", "withdraw fails"),
+            blocked("seizable", "swap_round_trip", "swap fails"),
+        ];
+        let groups = groups(&rows);
+        assert_eq!(groups.len(), 3);
+        assert_eq!(groups[0].sequences, ["donation", "deposit_withdraw"]);
+    }
+
+    #[test]
+    fn unrelated_findings_stay_apart() {
+        let other_action = Row {
+            cause: "deposit",
+            ..row("rebase_up", "same_token_swap", "I2")
+        };
+        let other_class_profit = Row {
+            cause: END_OF_SEQUENCE,
+            ..row("seizable", "same_token_swap", "I3")
+        };
+        let rows = [
+            row("rebase_up", "same_token_swap", "I1"),
+            other_action,
+            other_class_profit,
+        ];
+        assert_eq!(groups(&rows).len(), 3);
     }
 
     #[test]

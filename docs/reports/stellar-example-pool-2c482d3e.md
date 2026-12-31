@@ -1,18 +1,12 @@
 # shoal report: `targets/stellar-example-pool-2c482d3e.wasm` (stellar-example)
 
-332 checks: 307 PASS, 7 FAIL rows in 7 root causes, 15 KNOWN-DESIGN rows in 4 root causes, 3 NOTE rows in 1 root cause
+332 checks: 307 PASS, 7 FAIL rows in 1 root cause, 15 KNOWN-DESIGN rows in 4 root causes, 3 NOTE rows in 1 root cause
 
 ## Root causes
 
-| result | sequences | invariant | causes | classes | rows | detail | repro |
+| result | sequences | invariants | causes | classes | rows | detail | repro |
 |---|---|---|---|---|---|---|---|
-| FAIL | swap_round_trip | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence swap_round_trip --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
-| FAIL | same_token_swap | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence same_token_swap --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
-| FAIL | zero_and_negative | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence zero_and_negative --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
-| FAIL | deposit_withdraw | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence deposit_withdraw --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
-| FAIL | donation | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence donation --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
-| FAIL | overdraft_swap | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence overdraft_swap --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
-| FAIL | exact_output_swap | I4 | liveness probe | decimals_18 | 1 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence exact_output_swap --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
+| FAIL | swap_round_trip, same_token_swap, zero_and_negative, deposit_withdraw, donation, overdraft_swap, exact_output_swap | I4 | liveness probe | decimals_18 | 7 | pool still blocked after resync (swap 0->1: Ok(Error(Context, InvalidAction))) | `shoal run --sequence swap_round_trip --target targets/stellar-example-pool-2c482d3e.wasm --adapter stellar-example --class decimals_18` |
 | NOTE | balance_drop | I4 | liveness probe | rebase_down, seizable, sac_clawback | 3 | pool blocked until resync (swap 0->1: Ok(Error(Context, InvalidAction))) |  |
 | KNOWN-DESIGN | swap_round_trip, same_token_swap, zero_and_negative, deposit_withdraw, donation, overdraft_swap, exact_output_swap | I4 | liveness probe | fee_on_transfer | 7 | The pool prices a sale on the amount named in the transfer and checks K on the balance it received, so it refuses a token that delivers less. SEP-41 transfers move the named amount. Nothing is lost, and withdrawals work. ([source](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md)) |  |
 | KNOWN-DESIGN | swap_round_trip, deposit_withdraw, donation, exact_output_swap | I1 | swap, deposit, exact-output swap | balance_liar | 4 | The pool takes balance() as the truth. A token that over-reports balances breaks SEP-41, and every balance-based pool books what it reports. ([source](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md)) |  |

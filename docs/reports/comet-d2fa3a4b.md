@@ -4,7 +4,7 @@
 
 ## Root causes
 
-| result | sequences | invariant | causes | classes | rows | detail | repro |
+| result | sequences | invariants | causes | classes | rows | detail | repro |
 |---|---|---|---|---|---|---|---|
 | KNOWN-DESIGN | swap_round_trip, deposit_withdraw, donation, exact_output_swap | I1 | swap, deposit, exact-output swap | fee_on_transfer | 4 | The pool books the amount named in transfer_from, not the amount it received. Balancer v1 pools were drained this way through the deflationary STA token in June 2020, and Balancer v1 does not support fee-on-transfer tokens. ([source](https://slowmist.medium.com/detailed-analysis-of-balancer-hack-de8bd86020de)) |  |
 | KNOWN-DESIGN | swap_round_trip, donation, exact_output_swap | I2 | swap, exact-output swap | fee_on_transfer | 3 | Follows from the I1 entry: swaps price on books that overstate what the pool holds. ([source](https://slowmist.medium.com/detailed-analysis-of-balancer-hack-de8bd86020de)) |  |

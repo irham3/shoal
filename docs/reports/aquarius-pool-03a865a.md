@@ -1,14 +1,12 @@
 # shoal report: `targets/aquarius-pool-03a865a.wasm` (aquarius)
 
-332 checks: 319 PASS, 3 FAIL rows in 3 root causes, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
+332 checks: 319 PASS, 3 FAIL rows in 1 root cause, 10 KNOWN-DESIGN rows in 5 root causes, 0 NOTE
 
 ## Root causes
 
-| result | sequences | invariant | causes | classes | rows | detail | repro |
+| result | sequences | invariants | causes | classes | rows | detail | repro |
 |---|---|---|---|---|---|---|---|
-| FAIL | exact_output_swap | I1 | exact-output swap | transfer_returns_quietly | 1 | step 1: swap Subject->50 Other with an oversized maximum: held minus recorded went from [0, 0] to [-504032259, 0] | `shoal run --sequence exact_output_swap --target targets/aquarius-pool-03a865a.wasm --adapter aquarius --class transfer_returns_quietly` |
-| FAIL | exact_output_swap | I2 | exact-output swap | transfer_returns_quietly | 1 | step 1: swap Subject->50 Other with an oversized maximum: reserves [100000000000, 100000000000] settled at [100000000000, 99500000000] on what the pool received | `shoal run --sequence exact_output_swap --target targets/aquarius-pool-03a865a.wasm --adapter aquarius --class transfer_returns_quietly` |
-| FAIL | exact_output_swap | I3 | end of sequence | transfer_returns_quietly | 1 | trader ended up 496906701 base units of token 0 ahead (balance change [-9131231, 506037932]) | `shoal run --sequence exact_output_swap --target targets/aquarius-pool-03a865a.wasm --adapter aquarius --class transfer_returns_quietly` |
+| FAIL | exact_output_swap | I1, I2, I3 | exact-output swap, end of sequence | transfer_returns_quietly | 3 | step 1: swap Subject->50 Other with an oversized maximum: held minus recorded went from [0, 0] to [-504032259, 0]<br>step 1: swap Subject->50 Other with an oversized maximum: reserves [100000000000, 100000000000] settled at [100000000000, 99500000000] on what the pool received<br>trader ended up 496906701 base units of token 0 ahead (balance change [-9131231, 506037932]) | `shoal run --sequence exact_output_swap --target targets/aquarius-pool-03a865a.wasm --adapter aquarius --class transfer_returns_quietly` |
 | KNOWN-DESIGN | swap_round_trip, deposit_withdraw, donation, exact_output_swap | I1 | swap, deposit, exact-output swap | fee_on_transfer | 4 | The pool books the amount named in the transfer, not the amount it received. Aquarius documents fee-on-transfer tokens as unsupported in every pool type. ([source](https://docs.aqua.network/amm-and-pools/system-limitations/aquarius-amm-limitations-in-support-for-fee-on-transfer-rebasing-and-deflationary-tokens)) |  |
 | KNOWN-DESIGN | swap_round_trip, donation, exact_output_swap | I2 | swap, exact-output swap | fee_on_transfer | 3 | Follows from the I1 entry: swaps price on books that overstate what the pool holds. ([source](https://docs.aqua.network/amm-and-pools/system-limitations/aquarius-amm-limitations-in-support-for-fee-on-transfer-rebasing-and-deflationary-tokens)) |  |
 | KNOWN-DESIGN | overdraft_swap | I1 | swap | transfer_returns_quietly | 1 | The token breaks SEP-41: transfer must fail when the balance is less than the amount. The pool relies on that, as SEP-41 lets it. ([source](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md)) |  |

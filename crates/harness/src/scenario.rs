@@ -342,12 +342,20 @@ pub enum Verdict {
     Note,
 }
 
+/// The cause of a trader profit. It is measured once, after the last step, so
+/// it names no action.
+pub const END_OF_SEQUENCE: &str = "end of sequence";
+
+/// The cause of a pool that no longer works. The same probe runs after every
+/// sequence, so it names no action either.
+pub const LIVENESS_PROBE: &str = "liveness probe";
+
 #[derive(Clone, Debug)]
 pub struct Check {
     pub invariant: Invariant,
     pub verdict: Verdict,
     /// What triggered the finding, such as `same-token swap` or
-    /// `end of sequence`. Empty for PASS.
+    /// [`END_OF_SEQUENCE`]. Empty for PASS.
     pub cause: &'static str,
     pub detail: String,
 }
@@ -760,7 +768,7 @@ pub fn run(
         rec.record(
             Invariant::Value,
             Verdict::Fail,
-            "end of sequence",
+            END_OF_SEQUENCE,
             format!(
                 "trader ended up {value} base units of token 0 ahead (balance change {delta:?})"
             ),
@@ -773,13 +781,13 @@ pub fn run(
             Ok(()) => rec.record(
                 Invariant::Liveness,
                 Verdict::Note,
-                "liveness probe",
+                LIVENESS_PROBE,
                 format!("pool blocked until resync ({})", short(&first)),
             ),
             Err(after) => rec.record(
                 Invariant::Liveness,
                 Verdict::Fail,
-                "liveness probe",
+                LIVENESS_PROBE,
                 format!("pool still blocked after resync ({})", short(&after)),
             ),
         }

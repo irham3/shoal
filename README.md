@@ -63,11 +63,12 @@ Comet d2fa3a4b, the fix
 
 Aquarius pool v1.5.0, from before the fix of 2026-12-06
 
-FAIL         exact_output_swap I3 (end of sequence), 1 token class
+FAIL         exact_output_swap I1, I2, I3 (exact-output swap), 1 token class
              classes: transfer_returns_quietly
-             trader ended up 496906701 base units of token 0 ahead (balance change [-9131231, 506037932])
+             ...
+             I3: trader ended up 496906701 base units of token 0 ahead (balance change [-9131231, 506037932])
              repro: shoal run --sequence exact_output_swap --target .../targets/aquarius-pool-03a865a.wasm --adapter aquarius --class transfer_returns_quietly
-4 checks: 1 PASS, 3 FAIL rows in 3 root causes, 0 KNOWN-DESIGN, 0 NOTE
+4 checks: 1 PASS, 3 FAIL rows in 1 root cause, 0 KNOWN-DESIGN, 0 NOTE
 
 shoal reports both bugs in the code from before each fix, and none in the Comet fix.
 ```
@@ -172,9 +173,9 @@ Pool teams have audits, static scanners and monitoring. What they lack is a shar
 | Soroswap pair `2adfed2` | 0 | 5 (15) | 273 |
 | Curve StableSwap, published test build v0.1.0, 2 coins | 0 | 3 (5) | 283 |
 | Curve StableSwap, published test build v0.1.0, 3 coins (`3x33`) | 0 | 3 (5) | 283 |
-| Aquarius constant-product pool v1.5.0, before the December fix | **3** (3): one bug, I1 to I3 on `exact_output_swap` | 5 (10) | 319 |
-| Stellar's example liquidity pool | **7** (7): one overflow, I4 with an 18-decimal token | 4 (15) | 307 |
-| `fixtures/naive-pool`, broken on purpose | **12** (24) | 0 | 308 |
+| Aquarius constant-product pool v1.5.0, before the December fix | **1** (3): I1, I2 and I3 on `exact_output_swap` | 5 (10) | 319 |
+| Stellar's example liquidity pool | **1** (7): an overflow, I4 with an 18-decimal token | 4 (15) | 307 |
+| `fixtures/naive-pool`, broken on purpose | **6** (24) | 0 | 308 |
 
 Each row comes from one command. A pool with an exact-output swap gets 332 checks, one without gets 288. [`docs/results.md`](docs/results.md) lists the commands and the fuzz results, and [`docs/reports/`](docs/reports/) has the full report for each target.
 
