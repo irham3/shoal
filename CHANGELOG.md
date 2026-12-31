@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-31
+
 ### Changed
 
 - One action that breaks several invariants is one root cause. The Aquarius bug now reads as 1 root cause with 3 rows, not 3 root causes. The rows and exit codes are the same.
@@ -117,7 +119,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Testnet deployment of the zoo and the naive pool, with a live demo script.
 - Release workflow with macOS arm64 and Linux x86_64 binaries and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/irham3/shoal/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/irham3/shoal/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/irham3/shoal/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/irham3/shoal/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/irham3/shoal/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/irham3/shoal/compare/v0.3.0...v0.4.0
